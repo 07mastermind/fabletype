@@ -1,0 +1,532 @@
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { Analytics } from "@vercel/analytics/react";
+import { ControlPill } from "./components/ControlPill.tsx";
+import { CustomTimeModal } from "./components/CustomTimeModal.tsx";
+import { FocusFailOverlay } from "./components/FocusFailOverlay.tsx";
+import { LanguageModal } from "./components/LanguageModal.tsx";
+import { ThemeModal } from "./components/ThemeModal.tsx";
+import { TopBar } from "./components/TopBar.tsx";
+import { TypingArena } from "./components/TypingArena.tsx";
+import type { TimeMode } from "./constants/modes.ts";
+import { THEMES, type ThemeName } from "./constants/theme.ts";
+import type { FocusModeFailure, TestResult } from "./engine/types.ts";
+import { generateWords, WORDLISTS } from "./wordlists.ts";
+import {
+  type Course,
+  type Lesson,
+  loadMagicBookStorage,
+  MAGIC_BOOK_GLOBAL_PB_KEY,
+  saveMagicBookLesson,
+  getNextLesson,
+  isLastLessonInCourse,
+} from "./data/magicBookData.ts";
+import magicWallpaper from "./assets/magicwallpaper.jpg";
+
+// Lazy-load non-critical components
+const ResultScreen = lazy(() =>
+  import("./components/ResultScreen.tsx").then((m) => ({ default: m.ResultScreen })),
+);
+const MagicBook = lazy(() =>
+  import("./components/MagicBook.tsx").then((m) => ({ default: m.MagicBook })),
+);
+const MagicBookCinematic = lazy(() =>
+  import("./components/MagicBookCinematic.tsx").then((m) => ({ default: m.MagicBookCinematic })),
+);
+
+export type MagicBookState = "closed" | "cinematic" | "library";
+
+export default function App() {
+  // Theme state
+  const [theme, setTheme] = useState<ThemeName>(() => {
+    const saved = localStorage.getItem("ft_theme");
+    return THEMES.includes(saved as ThemeName)
+      ? (saved as ThemeName)
+      : "dark-husqy-purple";
+  });
+
+  // Focus Mode state (sticky toggle, never auto-resets)
+  const [focusMode, setFocusMode] = useState<boolean>(false);
+
+  // Test configuration: initial defaults english and 30s
+  const [timeDuration, setTimeDuration] = useState<TimeMode>(30);
+  const [punctuation, setPunctuation] = useState<boolean>(false);
+  const [numbers, setNumbers] = useState<boolean>(false);
+  const [language, setLanguage] = useState<string>("english");
+
+  // Test session key (increments on restart/config change to remount cleanly)
+  const [testKey, setTestKey] = useState<number>(1);
+
+  // Magic Book & Lesson navigation states
+  const [magicBookState, setMagicBookState] = useState<MagicBookState>("closed");
+  const [activeCourse, setActiveCourse] = useState<Course | null>(null);
+  const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
+
+  // Modal & Failure states
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState<boolean>(false);
+  const [isCustomTimeModalOpen, setIsCustomTimeModalOpen] = useState<boolean>(false);
+  const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
+  const [focusFailure, setFocusFailure] = useState<FocusModeFailure | null>(null);
+  const [finishedResult, setFinishedResult] = useState<TestResult | null>(null);
+  const [resultPreviousPb, setResultPreviousPb] = useState(0);
+  const [resultIsNewPb, setResultIsNewPb] = useState(false);
+
+  // Generated word pool for this session
+  const words = useMemo(() => {
+    void testKey;
+    if (activeLesson) {
+      return activeLesson.passage.trim().split(/\s+/);
+    }
+    const list = WORDLISTS[language] ?? WORDLISTS.english_10k ?? WORDLISTS.english;
+    return generateWords(list, 150, punctuation, numbers);
+  }, [language, punctuation, numbers, testKey, activeLesson]);
+
+  // Apply theme to document element
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("ft_theme", theme);
+  }, [theme]);
+
+  // Save Focus Mode
+  useEffect(() => {
+    localStorage.setItem("ft_focus_mode", String(focusMode));
+  }, [focusMode]);
+
+  // PB computation for current config or active lesson
+  const pbKey = useMemo(() => {
+    if (activeLesson) {
+      return MAGIC_BOOK_GLOBAL_PB_KEY;
+    }
+    return `ft_pb_${timeDuration}_${language}_${punctuation}_${numbers}_${focusMode}`;
+  }, [activeLesson, timeDuration, language, punctuation, numbers, focusMode]);
+
+  const [pbVersion, setPbVersion] = useState<number>(0);
+
+  const currentPb = useMemo(() => {
+    void pbVersion;
+    if (activeLesson) {
+      const val = localStorage.getItem(MAGIC_BOOK_GLOBAL_PB_KEY);
+      if (val) {
+        const num = Number(val);
+        if (num >= 1) return num;
+      }
+      // Fallback/seed from completed lessons in storage if present
+      const storage = loadMagicBookStorage();
+      const wpms = Object.values(storage.completedLessonIds).map((r) => r.wpm);
+      if (wpms.length > 0) {
+        const maxWpm = Math.max(...wpms);
+        if (maxWpm >= 1) {
+          localStorage.setItem(MAGIC_BOOK_GLOBAL_PB_KEY, String(maxWpm));
+          return maxWpm;
+        }
+      }
+      return null;
+    }
+    const val = localStorage.getItem(pbKey);
+    const num = val ? Number(val) : 0;
+    if (num >= 1) return num;
+    return null;
+  }, [activeLesson, pbKey, pbVersion]);
+
+  // Instant Tab Quick Restart handler
+  const handleRestart = useCallback(() => {
+    document.getElementById("appRoot")?.classList.remove("typing-active");
+    setFocusFailure(null);
+    setFinishedResult(null);
+    setResultIsNewPb(false);
+    setTestKey((k) => k + 1);
+  }, []);
+
+  // Navigate cleanly back to the main typing studio
+  const handleNavigateHome = useCallback(() => {
+    setMagicBookState("closed");
+    setActiveCourse(null);
+    setActiveLesson(null);
+    handleRestart();
+  }, [handleRestart]);
+
+  // Advance to next lesson in current course, or back to course map if last lesson
+  const handleNextLesson = useCallback(() => {
+    if (!activeCourse || !activeLesson) return;
+    const nextLesson = getNextLesson(activeCourse, activeLesson.id);
+    if (nextLesson) {
+      setActiveLesson(nextLesson);
+      handleRestart();
+    } else {
+      setFinishedResult(null);
+      setMagicBookState("library");
+    }
+  }, [activeCourse, activeLesson, handleRestart]);
+
+  // Global Tab Quick Restart Interception
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (magicBookState !== "closed") return;
+      if (activeLesson && e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setMagicBookState("library");
+        return;
+      }
+      if (
+        e.key === "Tab" &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        !e.repeat &&
+        !document.hidden
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleRestart();
+      }
+    };
+    window.addEventListener("keydown", handleGlobalKeyDown, true);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown, true);
+  }, [handleRestart, magicBookState, activeLesson]);
+
+  // Auto-focus on mount and testKey change
+  useEffect(() => {
+    if (magicBookState !== "closed") return;
+    requestAnimationFrame(() => {
+      document.getElementById("wordsInput")?.focus({ preventScroll: true });
+    });
+  }, [testKey, magicBookState]);
+
+  // Page click: auto-focus input when no modal is open and target is not an interactive button
+  useEffect(() => {
+    const handlePageClick = (e: MouseEvent) => {
+      if (isThemeModalOpen || isCustomTimeModalOpen || isLangModalOpen || focusFailure || magicBookState !== "closed") {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest("button") ||
+        target?.closest("input") ||
+        target?.closest("textarea") ||
+        target?.closest(".pure-black-modal")
+      ) {
+        return;
+      }
+      document.getElementById("wordsInput")?.focus({ preventScroll: true });
+    };
+
+    document.addEventListener("click", handlePageClick);
+    return () => document.removeEventListener("click", handlePageClick);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, focusFailure, magicBookState]);
+
+  // Any printable keydown: auto-focus input when no modal is open
+  useEffect(() => {
+    const handleGlobalPrintableKey = (e: KeyboardEvent) => {
+      if (isThemeModalOpen || isCustomTimeModalOpen || isLangModalOpen || focusFailure || magicBookState !== "closed") {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      if (
+        (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) ||
+        e.key === "Backspace" ||
+        e.key === " "
+      ) {
+        const inputEl = document.getElementById("wordsInput") as HTMLTextAreaElement | null;
+        if (inputEl) {
+          inputEl.focus({ preventScroll: true });
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalPrintableKey);
+    return () => window.removeEventListener("keydown", handleGlobalPrintableKey);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, focusFailure, magicBookState]);
+
+  // Mouse move reveals faded UI in place without disturbing test
+  useEffect(() => {
+    const handleMouseMove = () => {
+      document.getElementById("appRoot")?.classList.remove("typing-active");
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
+
+  // Test finish handler
+  const handleFinish = useCallback(
+    (result: TestResult) => {
+      document.getElementById("appRoot")?.classList.remove("typing-active");
+      let prevNum = 0;
+      if (activeLesson) {
+        const lessonId = (activeLesson as { id?: string; lesson?: { id: string } }).lesson?.id ?? activeLesson.id;
+        const prev = localStorage.getItem(MAGIC_BOOK_GLOBAL_PB_KEY);
+        prevNum = prev ? Number(prev) : 0;
+        if (!prev) {
+          const storage = loadMagicBookStorage();
+          const wpms = Object.values(storage.completedLessonIds).map((r) => r.wpm);
+          if (wpms.length > 0) {
+            prevNum = Math.max(0, ...wpms);
+          }
+        }
+        setResultPreviousPb(prevNum);
+        saveMagicBookLesson(lessonId, result.wpm, result.accuracy);
+        if (result.wpm >= 1 && (prevNum === 0 || result.wpm > prevNum)) {
+          localStorage.setItem(MAGIC_BOOK_GLOBAL_PB_KEY, String(result.wpm));
+          setPbVersion((v) => v + 1);
+        }
+      } else {
+        const prev = localStorage.getItem(pbKey);
+        prevNum = prev ? Number(prev) : 0;
+        setResultPreviousPb(prevNum);
+        if (result.wpm >= 1 && (prevNum === 0 || result.wpm > prevNum)) {
+          localStorage.setItem(pbKey, String(result.wpm));
+          setPbVersion((v) => v + 1);
+        }
+      }
+      const isNew = result.wpm >= 1 && (prevNum === 0 || result.wpm > prevNum);
+      setResultIsNewPb(isNew);
+      setFinishedResult(result);
+    },
+    [pbKey, activeLesson],
+  );
+
+  if (magicBookState !== "closed") {
+    return (
+      <div className="relative w-full min-h-screen">
+        <Suspense
+          fallback={
+            <div className="w-full min-h-screen bg-[#F2E8D5] flex items-center justify-center text-[#2C221E] font-mono text-sm">
+              Loading The Magic Book…
+            </div>
+          }
+        >
+          <MagicBook
+            onClose={() => {
+              setMagicBookState("closed");
+              setActiveCourse(null);
+              setActiveLesson(null);
+            }}
+            onSelectLesson={(course, lesson) => {
+              setActiveCourse(course);
+              setActiveLesson(lesson);
+              setMagicBookState("closed");
+              handleRestart();
+            }}
+            initialCourse={activeCourse}
+            isSuspended={magicBookState === "cinematic"}
+          />
+        </Suspense>
+
+        {magicBookState === "cinematic" && (
+          <Suspense fallback={null}>
+            <MagicBookCinematic
+              onComplete={() => setMagicBookState("library")}
+            />
+          </Suspense>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      id="appRoot"
+      className={`w-full min-h-screen mx-auto px-4 md:px-8 py-5 flex flex-col justify-between select-none transition-colors duration-150 ${
+        activeLesson && !finishedResult
+          ? "magic-lesson-viewport text-[var(--text)]"
+          : "text-[var(--text)] bg-[var(--bg)]"
+      }`}
+      style={
+        activeLesson && !finishedResult
+          ? {
+              backgroundImage: `url(${magicWallpaper})`,
+              backgroundSize: "100% auto",
+              backgroundPosition: "center bottom",
+              backgroundRepeat: "no-repeat",
+              backgroundAttachment: "fixed",
+            }
+          : undefined
+      }
+    >
+      {/* Top Section: TopBar + ControlPill pulled close to the header */}
+      <header className="w-full flex flex-col items-center gap-2 mb-1">
+        <TopBar
+          onOpenMagicBook={() => setMagicBookState("cinematic")}
+          hideMagicBookButton={Boolean(activeLesson)}
+          onLogoClick={handleNavigateHome}
+        />
+        {activeLesson && activeCourse && !finishedResult && (
+          <div className="fade-on-typing mb-2 flex items-center justify-between w-full max-w-[1520px] px-4 py-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 shadow-lg">
+            <div className="inline-flex items-center gap-2.5 text-xs font-mono">
+              <span className="text-white/60">Lesson {activeLesson.number}:</span>
+              <span className="text-[var(--accent)] font-semibold tracking-wide">{activeLesson.title}</span>
+              <span className="text-white/40 hidden sm:inline">({activeCourse.title})</span>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setFocusMode((prev) => !prev)}
+                className={`px-3 py-1 rounded-full text-xs font-mono font-medium transition-all cursor-pointer ${
+                  focusMode
+                    ? "text-[var(--accent)] bg-[var(--accent)]/20 border border-[var(--accent)] font-semibold shadow-[0_0_10px_var(--accent-glow)]"
+                    : "text-white/70 bg-white/5 border border-white/15 hover:text-white hover:bg-white/10"
+                }`}
+                title="Focus Mode: 1 mistake instant fail"
+                aria-pressed={focusMode}
+              >
+                <span>🎯 focus</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMagicBookState("library");
+                }}
+                className="px-3 py-1 rounded-full text-xs font-mono font-medium text-[var(--accent)] bg-white/5 border border-[var(--accent)]/40 hover:border-[var(--accent)] hover:bg-[var(--accent)]/15 transition-all cursor-pointer"
+                title="Return to Course Map"
+              >
+                ← Course Map
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCourse(null);
+                  setActiveLesson(null);
+                  handleRestart();
+                }}
+                className="text-xs font-mono text-white/60 hover:text-white transition-colors cursor-pointer ml-1.5 px-2 py-1 rounded hover:bg-white/5"
+                title="Exit Lesson mode"
+              >
+                Exit Lesson
+              </button>
+            </div>
+          </div>
+        )}
+        {!activeLesson && !finishedResult && (
+          <ControlPill
+            currentTheme={theme}
+            onOpenThemeModal={() => setIsThemeModalOpen(true)}
+            currentLanguage={language}
+            onOpenLanguageModal={() => setIsLangModalOpen(true)}
+            focusMode={focusMode}
+            onToggleFocusMode={() => setFocusMode((prev) => !prev)}
+            punctuation={punctuation}
+            onTogglePunctuation={() => {
+              setPunctuation((prev) => !prev);
+              handleRestart();
+            }}
+            numbers={numbers}
+            onToggleNumbers={() => {
+              setNumbers((prev) => !prev);
+              handleRestart();
+            }}
+            timeDuration={timeDuration}
+            onSelectTime={(t) => {
+              setTimeDuration(t);
+              handleRestart();
+            }}
+            onOpenCustomTimeModal={() => setIsCustomTimeModalOpen(true)}
+          />
+        )}
+      </header>
+
+      {/* Main Viewport Container: lifted higher up closer to control pills */}
+      <main className="flex-1 flex flex-col items-center justify-start pt-2 md:pt-4 w-full select-none">
+        {finishedResult ? (
+          <Suspense
+            fallback={
+              <div className="text-[var(--sub)] text-sm font-mono py-8">
+                loading results…
+              </div>
+            }
+          >
+            <ResultScreen
+              result={finishedResult}
+              focusMode={focusMode}
+              language={language}
+              timeDuration={timeDuration}
+              previousPb={resultPreviousPb}
+              isNewPb={resultIsNewPb}
+              onNextTest={handleRestart}
+              isLessonMode={Boolean(activeLesson)}
+              isLastLesson={Boolean(activeCourse && activeLesson && isLastLessonInCourse(activeCourse, activeLesson.id))}
+              onNextLesson={handleNextLesson}
+              lessonTitle={activeLesson ? `lesson ${activeLesson.number}: ${activeLesson.title}` : undefined}
+              courseTitle={activeCourse?.title}
+            />
+            {activeLesson && activeCourse && !isLastLessonInCourse(activeCourse, activeLesson.id) && (
+              <div className="mt-4 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setMagicBookState("library")}
+                  className="px-5 py-2.5 rounded-full text-xs font-mono font-medium text-[var(--accent)] bg-[var(--bg-surface)] border border-[var(--accent)]/40 hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 hover:scale-105 active:scale-95 transition-all shadow-md cursor-pointer"
+                >
+                  ← Return to Course Map ({activeCourse.title})
+                </button>
+              </div>
+            )}
+          </Suspense>
+        ) : (
+          <TypingArena
+            key={testKey}
+            words={words}
+            focusMode={focusMode}
+            pbWpm={currentPb}
+            timeDuration={timeDuration}
+            isUntimed={Boolean(activeLesson)}
+            onRestart={handleRestart}
+            onFocusFailure={(failure) => {
+              document.getElementById("appRoot")?.classList.remove("typing-active");
+              setFocusFailure(failure);
+            }}
+            onFinish={handleFinish}
+            onToggleFocusMode={() => setFocusMode((prev) => !prev)}
+          />
+        )}
+      </main>
+
+      {/* Grid Row 3: Bottom spacing (zero ads/links) */}
+      <footer className="h-8" />
+
+      {/* Theme Picker Modal */}
+      <ThemeModal
+        isOpen={isThemeModalOpen}
+        currentTheme={theme}
+        onSelectTheme={(t) => setTheme(t)}
+        onClose={() => setIsThemeModalOpen(false)}
+      />
+
+      {/* Custom Time Modal */}
+      {isCustomTimeModalOpen && (
+        <CustomTimeModal
+          isOpen={isCustomTimeModalOpen}
+          currentTime={timeDuration}
+          onSelectCustomTime={(customSeconds) => {
+            setTimeDuration(customSeconds);
+            handleRestart();
+          }}
+          onClose={() => setIsCustomTimeModalOpen(false)}
+        />
+      )}
+
+      {/* Language Picker Modal */}
+      <LanguageModal
+        isOpen={isLangModalOpen}
+        currentLanguage={language}
+        onSelectLanguage={(langId) => {
+          setLanguage(langId);
+          handleRestart();
+        }}
+        onClose={() => setIsLangModalOpen(false)}
+      />
+
+      {/* Focus Mode 400ms Center-Break Letter Transition */}
+      {focusFailure && (
+        <FocusFailOverlay
+          failure={focusFailure}
+          onRestart={handleRestart}
+        />
+      )}
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
+    </div>
+  );
+}
