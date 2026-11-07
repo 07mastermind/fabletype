@@ -352,6 +352,7 @@ export default function App() {
           onOpenMagicBook={() => setMagicBookState("cinematic")}
           hideMagicBookButton={Boolean(activeLesson)}
           onLogoClick={handleNavigateHome}
+          showWelcome={!finishedResult && !activeLesson}
         />
         {activeLesson && activeCourse && !finishedResult && (
           <div className="fade-on-typing mb-2 flex items-center justify-between w-full max-w-[1520px] px-4 py-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 shadow-lg">
