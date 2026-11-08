@@ -396,9 +396,9 @@ body::-webkit-scrollbar {
   font-family: 'Fira Code', monospace;
   font-variant-ligatures: none;
   font-feature-settings: "liga" 0, "calt" 0;
-  font-size: 1.95rem;
+  font-size: 2.25rem;
   line-height: 2.85rem;
-  letter-spacing: 0.04em;
+  /* letter-spacing: 0.01em; */
   text-align: left;
   text-align-last: left;
   width: 100%;

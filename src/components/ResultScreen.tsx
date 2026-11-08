@@ -340,6 +340,236 @@ export function ResultScreen({
   const shouldCelebrate = isNewPb;
   const confettiFiredRef = useRef(false);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
+
+  const handleScreenshot = () => {
+    if (isCapturing) return;
+    setIsCapturing(true);
+
+    try {
+      const W = 1200;
+      const H = 630;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        setIsCapturing(false);
+        return;
+      }
+
+      const style = getComputedStyle(document.documentElement);
+      const bg = style.getPropertyValue("--bg").trim() || "#000000";
+      const bgSurface = style.getPropertyValue("--bg-surface").trim() || "#0e0a1c";
+      const accent = style.getPropertyValue("--accent").trim() || "#7c3aed";
+      const accentH = style.getPropertyValue("--accent-h").trim() || accent;
+      const textTyped = style.getPropertyValue("--text-typed").trim() || "#ffffff";
+      const sub = style.getPropertyValue("--sub").trim() || "#a855f7";
+      const textUntyped = style.getPropertyValue("--text-untyped").trim() || sub;
+
+      // 1. Fill outer background
+      ctx.fillStyle = bg === "#ffffff" ? "#f1f5f9" : "#07050d";
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. Inner card container
+      const cardX = 36;
+      const cardY = 32;
+      const cardW = W - cardX * 2;
+      const cardH = H - cardY * 2;
+      const cardR = 24;
+
+      ctx.save();
+      const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+      cardGrad.addColorStop(0, bgSurface || "#0e0a1c");
+      cardGrad.addColorStop(1, bg || "#000000");
+      ctx.fillStyle = cardGrad;
+
+      if (typeof ctx.roundRect === "function") {
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.1)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        ctx.fillRect(cardX, cardY, cardW, cardH);
+      }
+      ctx.restore();
+
+      // 3. Subtle ambient glow behind stats
+      ctx.save();
+      const glowGrad = ctx.createRadialGradient(200, 200, 10, 200, 200, 280);
+      glowGrad.addColorStop(0, "rgba(124, 58, 237, 0.18)");
+      glowGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = glowGrad;
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.restore();
+
+      // 4. Header title: fabletype.studio
+      ctx.save();
+      ctx.fillStyle = textTyped;
+      ctx.font = '500 32px "Newsreader", "Playfair Display", Georgia, serif';
+      ctx.textBaseline = "middle";
+      ctx.fillText("fabletype.studio", 72, 78);
+
+      // Header subtitle
+      ctx.fillStyle = sub;
+      ctx.font = '400 13px "JetBrains Mono", monospace';
+      ctx.fillText("a quiet corner of the internet for typing", 72, 106);
+
+      // Header right: Mode & Date
+      ctx.textAlign = "right";
+      ctx.fillStyle = textTyped;
+      ctx.font = '500 16px "JetBrains Mono", monospace';
+      const modeText = isLessonMode
+        ? `magic book • ${lessonTitle || "lesson"}`
+        : `time ${timeDuration}s • ${language.replace(/_/g, " ")}${focusMode ? " • focus" : ""}`;
+      ctx.fillText(modeText, 1128, 78);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+      ctx.font = '400 13px "JetBrains Mono", monospace';
+      ctx.fillText(resultDate, 1128, 104);
+      ctx.restore();
+
+      // 5. Left Hero Stats
+      // WPM
+      ctx.save();
+      ctx.fillStyle = textUntyped;
+      ctx.font = '500 18px "JetBrains Mono", monospace';
+      ctx.fillText("wpm", 72, 170);
+
+      if (isNewPb) {
+        ctx.fillStyle = accentH;
+        ctx.font = '600 14px "JetBrains Mono", monospace';
+        ctx.fillText("♛ NEW PB", 120, 170);
+      }
+
+      ctx.fillStyle = accent;
+      ctx.font = '700 86px "JetBrains Mono", sans-serif';
+      ctx.textBaseline = "top";
+      ctx.fillText(String(result.wpm), 72, 185);
+
+      // ACC
+      ctx.fillStyle = textUntyped;
+      ctx.font = '500 18px "JetBrains Mono", monospace';
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("acc", 72, 335);
+
+      ctx.fillStyle = textTyped;
+      ctx.font = '700 68px "JetBrains Mono", sans-serif';
+      ctx.textBaseline = "top";
+      ctx.fillText(`${result.accuracy}%`, 72, 350);
+      ctx.restore();
+
+      // 6. Chart.js Canvas drawing (scaled into the card)
+      if (canvasRef.current) {
+        const chartCanvas = canvasRef.current;
+        const chartX = 350;
+        const chartY = 145;
+        const chartW = 778;
+        const chartH = 295;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+        if (typeof ctx.roundRect === "function") {
+          ctx.beginPath();
+          ctx.roundRect(chartX, chartY, chartW, chartH, 16);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          ctx.fillRect(chartX, chartY, chartW, chartH);
+        }
+        ctx.drawImage(chartCanvas, chartX + 8, chartY + 10, chartW - 16, chartH - 20);
+        ctx.restore();
+      }
+
+      // 7. Divider Line
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(72, 475);
+      ctx.lineTo(1128, 475);
+      ctx.stroke();
+      ctx.restore();
+
+      // 8. Secondary Stats Row (5 Columns)
+      const cols = [
+        { label: "test type", value: isLessonMode ? "lesson" : `${timeDuration}s ${language.replace(/_/g, " ")}` },
+        { label: "raw", value: `${result.rawWpm} wpm` },
+        { label: "characters", value: charsDisplay },
+        { label: "consistency", value: `${result.consistency}%` },
+        { label: "time", value: `${result.elapsedSeconds}s` },
+      ];
+
+      const colStartX = 72;
+      const colSpacing = (1128 - 72) / 5;
+
+      cols.forEach((col, idx) => {
+        const cx = colStartX + idx * colSpacing;
+        ctx.save();
+        ctx.fillStyle = textUntyped;
+        ctx.font = '400 15px "JetBrains Mono", monospace';
+        ctx.fillText(col.label, cx, 510);
+
+        ctx.fillStyle = idx === 0 ? textTyped : accent;
+        ctx.font = '600 22px "JetBrains Mono", sans-serif';
+        ctx.fillText(col.value, cx, 544);
+        ctx.restore();
+      });
+
+      // 9. Watermark footer: fabletype.studio branding
+      ctx.save();
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.font = '400 12px "JetBrains Mono", monospace';
+      ctx.fillText("fabletype.studio", 1128, 575);
+      ctx.restore();
+
+      // Convert to blob and copy / download
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          setIsCapturing(false);
+          return;
+        }
+
+        let copiedSuccessfully = false;
+        if (
+          typeof navigator !== "undefined" &&
+          navigator.clipboard &&
+          typeof ClipboardItem !== "undefined"
+        ) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            copiedSuccessfully = true;
+          } catch {
+            copiedSuccessfully = false;
+          }
+        }
+
+        if (!copiedSuccessfully) {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `fabletype-${result.wpm}wpm-${Date.now()}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }
+
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+        setIsCapturing(false);
+      }, "image/png");
+    } catch (err) {
+      console.error("Screenshot generation failed:", err);
+      setIsCapturing(false);
+    }
+  };
 
   useEffect(() => {
     if (!shouldCelebrate || confettiFiredRef.current) return;
@@ -501,12 +731,12 @@ export function ResultScreen({
         </div>
         <div className="result-chart-container w-full">
           <canvas ref={canvasRef} onMouseLeave={() => setHoveredSecond(null)} />
-          <div className="result-chart-legend flex flex-wrap justify-center sm:justify-end gap-2 sm:gap-4">
+          <div className="result-chart-legend flex flex-wrap justify-center sm:justify-end gap-2.5 sm:gap-4 !text-sm sm:!text-[15px]">
             {(["scale", "pb", "raw", "burst", "errors"] as ToggleKey[]).map((key) => (
               <button
                 type="button"
                 key={key}
-                className={`legend-item ${toggles[key] ? "legend-active" : ""}`}
+                className={`legend-item !text-sm sm:!text-[15px] font-medium ${toggles[key] ? "legend-active" : ""}`}
                 onClick={() => toggle(key)}
               >
                 {key}
@@ -517,16 +747,41 @@ export function ResultScreen({
       </div>
 
       <div className="result-stat-row w-full grid grid-cols-2 sm:grid-cols-3 md:flex md:justify-between items-start gap-4 sm:gap-6">
-        <div className="result-stat-col"><span className="result-stat-col-label">test type</span><span className="result-stat-col-value">{testTypeLines.map((line) => <span key={line} className="block">{line}</span>)}</span></div>
-        <div className="result-stat-col"><span className="result-stat-col-label">raw</span><span className="result-stat-col-value">{result.rawWpm}</span></div>
-        <div className="result-stat-col"><span className="result-stat-col-label">characters</span><span className="result-stat-col-value result-chars">{charsDisplay}</span></div>
-        <div className="result-stat-col"><span className="result-stat-col-label">consistency</span><span className="result-stat-col-value">{result.consistency}%</span></div>
-        <div className="result-stat-col"><span className="result-stat-col-label">time</span><span className="result-stat-col-value"><span className="block">{result.elapsedSeconds}s</span><span className="result-session">{sessionStr}</span></span></div>
+        <div className="result-stat-col">
+          <span className="result-stat-col-label text-base sm:text-[17px] font-medium">test type</span>
+          <span className="result-stat-col-value !text-lg sm:!text-[19px] leading-snug">
+            {testTypeLines.map((line) => (
+              <span key={line} className="block">{line}</span>
+            ))}
+          </span>
+        </div>
+        <div className="result-stat-col">
+          <span className="result-stat-col-label text-base sm:text-[17px] font-medium">raw</span>
+          <span className="result-stat-col-value">{result.rawWpm}</span>
+        </div>
+        <div className="result-stat-col">
+          <span className="result-stat-col-label text-base sm:text-[17px] font-medium">characters</span>
+          <span className="result-stat-col-value result-chars">{charsDisplay}</span>
+        </div>
+        <div className="result-stat-col">
+          <span className="result-stat-col-label text-base sm:text-[17px] font-medium">consistency</span>
+          <span className="result-stat-col-value">{result.consistency}%</span>
+        </div>
+        <div className="result-stat-col">
+          <span className="result-stat-col-label text-base sm:text-[17px] font-medium">time</span>
+          <span className="result-stat-col-value">
+            <span className="block">{result.elapsedSeconds}s</span>
+            <span className="result-session !text-xs sm:!text-[13px]">{sessionStr}</span>
+          </span>
+        </div>
       </div>
 
       <div className="result-input-history">
-        <div className="result-input-history-label">input history</div>
-        <div className="result-input-history-words" onMouseEnter={() => setHoveredSecond(null)}>
+        <div className="result-input-history-label text-base sm:text-lg font-medium">input history</div>
+        <div
+          className="result-input-history-words font-['Fira_Code',monospace] !text-xl sm:!text-[22px] !leading-relaxed gap-2 sm:gap-2.5"
+          onMouseEnter={() => setHoveredSecond(null)}
+        >
           {result.targetWords.slice(0, visibleCount).map((target, index) => {
             const input = result.inputWords[index] ?? "";
             const slots = result.state.words[index];
@@ -539,7 +794,7 @@ export function ResultScreen({
             return (
               <span
                 key={index}
-                className={`result-word${untyped ? " result-word-untyped" : ""}${chartHover ? " result-word-chart-hover" : ""}${wordHover ? " result-word-word-hover" : ""}${chartHover && previousChartHover ? " result-word-chart-joined-left" : ""}${chartHover && nextChartHover ? " result-word-chart-joined-right" : ""}`}
+                className={`result-word py-0.5 px-1.5${untyped ? " result-word-untyped" : ""}${chartHover ? " result-word-chart-hover" : ""}${wordHover ? " result-word-word-hover" : ""}${chartHover && previousChartHover ? " result-word-chart-joined-left" : ""}${chartHover && nextChartHover ? " result-word-chart-joined-right" : ""}`}
                 onMouseEnter={() => {
                   setHoveredSecond(null);
                   if (typed) setHoveredWord(index);
@@ -629,6 +884,26 @@ export function ResultScreen({
               </kbd>
               <span>{isLastLesson ? "Finish Course" : "Next Lesson"}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={handleScreenshot}
+              disabled={isCapturing}
+              title="Copy screenshot to clipboard"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-[var(--bg-surface)] border border-[var(--sub)]/30 hover:border-[var(--accent)] hover:bg-[var(--accent)]/10 active:scale-95 transition-all cursor-pointer shadow-sm select-none"
+            >
+              {copied ? (
+                <>
+                  <span className="text-emerald-400 font-semibold">✓</span>
+                  <span className="text-emerald-400">copied!</span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">📷</span>
+                  <span>screenshot</span>
+                </>
+              )}
+            </button>
           </div>
 
           {!canAdvanceViaEnter && (
@@ -644,15 +919,48 @@ export function ResultScreen({
           )}
         </div>
       ) : (
-        <div className="result-actions">
-          <button type="button" className="result-action-btn" onClick={onNextTest} title="Next test (Tab)">&gt;</button>
+        <div className="flex items-center justify-center gap-6 mt-6 mb-2">
+          <button
+            type="button"
+            onClick={onNextTest}
+            title="Next test (Tab)"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-full text-base font-['JetBrains_Mono',monospace] font-medium text-[var(--accent)] bg-[var(--accent)]/10 hover:bg-[var(--accent)]/20 border border-[var(--accent)]/30 hover:border-[var(--accent)] active:scale-95 transition-all cursor-pointer shadow-sm select-none"
+          >
+            <span className="text-[var(--accent)] font-semibold">&gt;</span>
+            <span>tab</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleScreenshot}
+            disabled={isCapturing}
+            title="Copy screenshot to clipboard"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-full text-base font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[var(--accent)]/50 active:scale-95 transition-all cursor-pointer shadow-sm select-none"
+          >
+            {copied ? (
+              <>
+                <span className="text-emerald-400 font-semibold">✓</span>
+                <span className="text-emerald-400">copied!</span>
+              </>
+            ) : (
+              <>
+                <svg
+                  className="w-4 h-4 fill-none stroke-current"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
+                </svg>
+                <span>screenshot</span>
+              </>
+            )}
+          </button>
         </div>
       )}
-
-      {/* Watermark: username | date | fabletype.studio */}
-      <div className="result-watermark text-xs font-mono text-[var(--sub)]/60 text-center mt-6 select-none tracking-wider">
-        07mastermind | {resultDate} | fabletype.studio
-      </div>
     </div>
   );
 }
