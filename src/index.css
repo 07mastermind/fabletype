@@ -153,6 +153,7 @@ body::-webkit-scrollbar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .btn span {
@@ -161,6 +162,7 @@ body::-webkit-scrollbar {
   color: #fff;
   letter-spacing: .8px;
   transition: .25s;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .btn > span {
@@ -275,6 +277,12 @@ body::-webkit-scrollbar {
   background: #000;
   overflow: visible;
   box-sizing: border-box;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.btn-constant button,
+.btn-constant span {
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .btn-constant::before,
@@ -385,7 +393,9 @@ body::-webkit-scrollbar {
 
 #words {
   position: relative;
-  font-family: Audiowide,var(--mono);
+  font-family: 'Fira Code', monospace;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
   font-size: 1.95rem;
   line-height: 2.85rem;
   letter-spacing: 0.04em;
@@ -403,6 +413,8 @@ body::-webkit-scrollbar {
 }
 
 .word letter {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
   color: var(--text);
   /* No transitions — instant color changes per AGENTS.md */
 }

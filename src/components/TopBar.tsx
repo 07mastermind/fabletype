@@ -166,6 +166,7 @@ export function TopBar({
               }}
               onMouseMove={handleSpotlightMove}
               className="btn btn-rotate px-4 sm:px-5 py-2.5 text-sm sm:text-base font-medium cursor-pointer min-h-[44px]"
+              style={{ fontFamily: "'JetBrains Mono', monospace" }}
               onClick={onOpenMagicBook}
               title="The Magic Book (Multi-subject lessons)"
               aria-label="Open The Magic Book learning library"

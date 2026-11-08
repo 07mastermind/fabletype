@@ -51,6 +51,23 @@ export function TypingArena({
     });
   }, []);
 
+  // Re-run caret position and layout measurement when web fonts (Fira Code) finish loading
+  useEffect(() => {
+    let active = true;
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!active) return;
+        requestAnimationFrame(() => {
+          if (!active) return;
+          window.dispatchEvent(new Event("resize"));
+        });
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [words]);
+
   // Preserve callbacks across re-renders without triggering controller recreation
   const callbacksRef = useRef({
     onStart,
