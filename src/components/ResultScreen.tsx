@@ -702,8 +702,8 @@ export function ResultScreen({
   return (
     <div id="resultScreen" className="result-screen w-full max-w-[1380px] mx-auto px-4 sm:px-8 md:px-10 select-none animate-fadeIn">
       {showConfetti && <ConfettiCanvas onComplete={() => setShowConfetti(false)} />}
-      <div className="result-top-row flex flex-col sm:flex-row gap-4 sm:gap-8">
-        <div className="result-left-col flex flex-row justify-around sm:flex-col sm:justify-start w-full sm:w-auto">
+      <div className="result-top-row flex flex-col md:flex-row gap-4 md:gap-8">
+        <div className="result-left-col flex flex-row justify-around md:flex-col md:justify-start w-full md:w-auto shrink-0">
           <div
             className="result-stat-block cursor-pointer select-none transition-transform hover:scale-105 active:scale-95"
             title="Click to replay celebration confetti (or press 'c')"
@@ -729,9 +729,11 @@ export function ResultScreen({
             <span className="result-stat-value result-acc">{result.accuracy}%</span>
           </div>
         </div>
-        <div className="result-chart-container w-full">
-          <canvas ref={canvasRef} onMouseLeave={() => setHoveredSecond(null)} />
-          <div className="result-chart-legend flex flex-wrap justify-center sm:justify-end gap-2.5 sm:gap-4 !text-sm sm:!text-[15px]">
+        <div className="flex-1 w-full min-w-0 flex flex-col">
+          <div className="result-chart-container h-[240px] min-h-[240px] max-h-[240px] md:h-[280px] md:min-h-[280px] md:max-h-[280px] w-full min-w-0 relative overflow-hidden">
+            <canvas ref={canvasRef} onMouseLeave={() => setHoveredSecond(null)} />
+          </div>
+          <div className="result-chart-legend flex flex-wrap justify-center sm:justify-end gap-2.5 sm:gap-4 !text-sm sm:!text-[15px] pt-2">
             {(["scale", "pb", "raw", "burst", "errors"] as ToggleKey[]).map((key) => (
               <button
                 type="button"
@@ -746,7 +748,7 @@ export function ResultScreen({
         </div>
       </div>
 
-      <div className="result-stat-row w-full grid grid-cols-2 sm:grid-cols-3 md:flex md:justify-between items-start gap-4 sm:gap-6">
+      <div className="result-stat-row w-full grid grid-cols-2 sm:grid-cols-5 gap-4">
         <div className="result-stat-col">
           <span className="result-stat-col-label text-base sm:text-[17px] font-medium">test type</span>
           <span className="result-stat-col-value !text-lg sm:!text-[19px] leading-snug">
@@ -767,7 +769,7 @@ export function ResultScreen({
           <span className="result-stat-col-label text-base sm:text-[17px] font-medium">consistency</span>
           <span className="result-stat-col-value">{result.consistency}%</span>
         </div>
-        <div className="result-stat-col">
+        <div className="result-stat-col col-span-2 sm:col-span-1">
           <span className="result-stat-col-label text-base sm:text-[17px] font-medium">time</span>
           <span className="result-stat-col-value">
             <span className="block">{result.elapsedSeconds}s</span>

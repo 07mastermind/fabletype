@@ -701,16 +701,18 @@ export function MagicBookCinematic({ onComplete }: MagicBookCinematicProps) {
 
   return (
     <div
-      className={`cinematic-overlay ${isFadingOut ? "fading-out" : ""}`}
+      className={`cinematic-overlay fixed inset-0 w-screen h-screen z-50 bg-[#0A0604] flex items-center justify-center overflow-hidden ${
+        isFadingOut ? "fading-out" : ""
+      }`}
       aria-label="The Magic Book 3D opening cinematic"
     >
-      <div ref={mountRef} className="cinematic-canvas" />
+      <div ref={mountRef} className="cinematic-canvas w-full h-full" />
       <div className="cinematic-vignette" />
 
       <button
         type="button"
         onClick={handleSkip}
-        className="cinematic-skip-btn"
+        className="cinematic-skip-btn touch-manipulation"
         title="Skip intro animation"
         aria-label="Skip intro animation (Space or Escape)"
       >

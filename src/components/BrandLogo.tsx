@@ -325,11 +325,11 @@ export function BrandLogo({
         draggable={false}
         loading="eager"
         decoding="async"
-        className="h-8 sm:h-9 w-auto object-contain select-none opacity-100 group-hover:opacity-100 block transition-opacity duration-150"
+        className="h-7 w-7 sm:h-9 sm:w-9 shrink-0 object-contain select-none opacity-100 group-hover:opacity-100 block transition-opacity duration-150"
       />
       {showText && (
         <span
-          className={`font-editorial lowercase text-[1.65rem] sm:text-[1.85rem] leading-none tracking-[-0.02em] font-medium transition-colors duration-200 ${
+          className={`font-editorial lowercase text-lg sm:text-[1.85rem] shrink-0 whitespace-nowrap leading-none tracking-[-0.02em] font-medium transition-colors duration-200 ${
             textColor ?? "text-[var(--text-h)] group-hover:text-[var(--accent)]"
           }`}
         >

@@ -139,9 +139,9 @@ export function TopBar({
 
   return (
     <>
-      <header className="relative w-full flex items-center justify-between select-none gap-2 fade-on-typing">
+      <header className="relative w-full flex items-center justify-between select-none gap-2 fade-on-typing z-20">
         {/* Left side: Brand Logo */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           <BrandLogo onClick={onLogoClick} />
         </div>
 
@@ -150,12 +150,13 @@ export function TopBar({
 
         {/* Far right: The Magic Book (fades on typing; hidden during active lessons) */}
         {!hideMagicBookButton && (
-          <div className="flex items-center fade-on-typing">
+          <div className="flex items-center shrink-0 fade-on-typing relative z-20">
             <button
               type="button"
               tabIndex={-1}
               onPointerEnter={handleSpotlightMove}
               onPointerMove={handleSpotlightMove}
+              onPointerDown={handleSpotlightMove}
               onMouseEnter={(e) => {
                 handleSpotlightMove(e);
                 void import("./MagicBook.tsx");
@@ -165,7 +166,7 @@ export function TopBar({
                 });
               }}
               onMouseMove={handleSpotlightMove}
-              className="btn btn-rotate px-4 sm:px-5 py-2.5 text-sm sm:text-base font-medium cursor-pointer min-h-[44px]"
+              className="btn btn-rotate px-4 sm:px-5 py-2.5 text-xs sm:text-base font-medium cursor-pointer min-h-[40px] sm:min-h-[44px] touch-manipulation"
               style={{ fontFamily: "'JetBrains Mono', monospace" }}
               onClick={onOpenMagicBook}
               title="The Magic Book (Multi-subject lessons)"

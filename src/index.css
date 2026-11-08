@@ -210,11 +210,23 @@ body::-webkit-scrollbar {
   );
 }
 
-/* Spotlight only while hovering */
+/* Spotlight while hovering, active, or touching */
+.btn,
+.btn-constant,
+.btn-constant button {
+  touch-action: manipulation;
+}
+
 .btn:hover .inner::after,
 .btn-constant:hover .inner::after,
+.btn:active .inner::after,
+.btn-constant:active .inner::after,
+.btn-constant:focus-within .inner::after,
 .btn:hover .inner,
-.btn-constant:hover .inner {
+.btn-constant:hover .inner,
+.btn:active .inner,
+.btn-constant:active .inner,
+.btn-constant:focus-within .inner {
   opacity: 1 !important;
 }
 
@@ -260,7 +272,9 @@ body::-webkit-scrollbar {
 
 /* Hover border */
 .btn-rotate:hover::before,
-.btn-rotate:hover::after {
+.btn-rotate:hover::after,
+.btn-rotate:active::before,
+.btn-rotate:active::after {
   --full: 1;
 }
 
@@ -302,14 +316,18 @@ body::-webkit-scrollbar {
 }
 
 .btn-constant:hover::before,
-.btn-constant.active::before {
+.btn-constant.active::before,
+.btn-constant:active::before,
+.btn-constant:focus-within::before {
   opacity: 1;
   filter: blur(14px);
   background: hsl(var(--primary));
 }
 
 .btn-constant:hover::after,
-.btn-constant.active::after {
+.btn-constant.active::after,
+.btn-constant:active::after,
+.btn-constant:focus-within::after {
   background: hsl(var(--primary));
 }
 
@@ -804,8 +822,9 @@ body::-webkit-scrollbar {
   }
 
   .result-chart-container {
-    height: 11rem;
-    min-height: 11rem;
+    height: 240px;
+    min-height: 240px;
+    max-height: 240px;
     width: 100%;
   }
 
@@ -823,15 +842,26 @@ body::-webkit-scrollbar {
 
 .result-chart-container {
   flex: 1;
-  height: 14rem;
-  min-height: 14rem;
-  max-height: none;
+  height: 240px;
+  min-height: 240px;
+  max-height: 240px;
+  width: 100%;
   position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .result-chart-container {
+    height: 280px;
+    min-height: 280px;
+    max-height: 280px;
+  }
 }
 
 .result-chart-container canvas {
   width: 100% !important;
   height: 100% !important;
+  display: block;
 }
 
 .result-chart-legend {

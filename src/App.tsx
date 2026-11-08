@@ -22,13 +22,11 @@ import {
   isLastLessonInCourse,
 } from "./data/magicBookData.ts";
 import magicWallpaper from "./assets/magicwallpaper.jpg";
+import { MagicBook } from "./components/MagicBook.tsx";
 
 // Lazy-load non-critical components
 const ResultScreen = lazy(() =>
   import("./components/ResultScreen.tsx").then((m) => ({ default: m.ResultScreen })),
-);
-const MagicBook = lazy(() =>
-  import("./components/MagicBook.tsx").then((m) => ({ default: m.MagicBook })),
 );
 const MagicBookCinematic = lazy(() =>
   import("./components/MagicBookCinematic.tsx").then((m) => ({ default: m.MagicBookCinematic })),
@@ -311,32 +309,31 @@ export default function App() {
   if (magicBookState !== "closed") {
     return (
       <div className="relative w-full min-h-screen">
-        <Suspense
-          fallback={
-            <div className="w-full min-h-screen bg-[#F2E8D5] flex items-center justify-center text-[#2C221E] font-mono text-sm">
-              Loading The Magic Book…
-            </div>
-          }
-        >
-          <MagicBook
-            onClose={() => {
-              setMagicBookState("closed");
-              setActiveCourse(null);
-              setActiveLesson(null);
-            }}
-            onSelectLesson={(course, lesson) => {
-              setActiveCourse(course);
-              setActiveLesson(lesson);
-              setMagicBookState("closed");
-              handleRestart();
-            }}
-            initialCourse={activeCourse}
-            isSuspended={magicBookState === "cinematic"}
-          />
-        </Suspense>
+        <MagicBook
+          onClose={() => {
+            setMagicBookState("closed");
+            setActiveCourse(null);
+            setActiveLesson(null);
+          }}
+          onSelectLesson={(course, lesson) => {
+            setActiveCourse(course);
+            setActiveLesson(lesson);
+            setMagicBookState("closed");
+            handleRestart();
+          }}
+          initialCourse={activeCourse}
+          isSuspended={magicBookState === "cinematic"}
+        />
 
         {magicBookState === "cinematic" && (
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div
+                className="fixed inset-0 w-screen h-screen z-50 bg-[#0A0604]"
+                aria-hidden="true"
+              />
+            }
+          >
             <MagicBookCinematic
               onComplete={() => setMagicBookState("library")}
             />
@@ -375,17 +372,17 @@ export default function App() {
           showWelcome={!finishedResult && !activeLesson}
         />
         {activeLesson && activeCourse && !finishedResult && (
-          <div className="fade-on-typing mb-2 flex items-center justify-between w-full max-w-[1520px] px-4 py-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 shadow-lg">
-            <div className="inline-flex items-center gap-2.5 text-xs font-mono">
+          <div className="fade-on-typing mb-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 w-full max-w-[1520px] px-3 sm:px-4 py-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10 shadow-lg">
+            <div className="inline-flex items-center gap-2 text-xs font-mono flex-wrap">
               <span className="text-white/60">Lesson {activeLesson.number}:</span>
               <span className="text-[var(--accent)] font-semibold tracking-wide">{activeLesson.title}</span>
               <span className="text-white/40 hidden sm:inline">({activeCourse.title})</span>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => setFocusMode((prev) => !prev)}
-                className={`px-3 py-1 rounded-full text-xs font-mono font-medium transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-medium transition-all cursor-pointer ${
                   focusMode
                     ? "text-[var(--accent)] bg-[var(--accent)]/20 border border-[var(--accent)] font-semibold shadow-[0_0_10px_var(--accent-glow)]"
                     : "text-white/70 bg-white/5 border border-white/15 hover:text-white hover:bg-white/10"
@@ -400,7 +397,7 @@ export default function App() {
                 onClick={() => {
                   setMagicBookState("library");
                 }}
-                className="px-3 py-1 rounded-full text-xs font-mono font-medium text-[var(--accent)] bg-white/5 border border-[var(--accent)]/40 hover:border-[var(--accent)] hover:bg-[var(--accent)]/15 transition-all cursor-pointer"
+                className="px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-medium text-[var(--accent)] bg-white/5 border border-[var(--accent)]/40 hover:border-[var(--accent)] hover:bg-[var(--accent)]/15 transition-all cursor-pointer"
                 title="Return to Course Map"
               >
                 ← Course Map
@@ -412,7 +409,7 @@ export default function App() {
                   setActiveLesson(null);
                   handleRestart();
                 }}
-                className="text-xs font-mono text-white/60 hover:text-white transition-colors cursor-pointer ml-1.5 px-2 py-1 rounded hover:bg-white/5"
+                className="text-[11px] sm:text-xs font-mono text-white/60 hover:text-white transition-colors cursor-pointer ml-1 px-2 py-1 rounded hover:bg-white/5"
                 title="Exit Lesson mode"
               >
                 Exit Lesson
@@ -551,7 +548,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => setIsFeedbackModalOpen(true)}
-          className="fixed bottom-5 left-6 z-30 fade-on-typing flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-[var(--bg-surface,#0e0a1c)]/80 hover:bg-[var(--bg-surface,#0e0a1c)] border border-[var(--sub)]/30 hover:border-[var(--accent)] hover:shadow-[0_0_12px_var(--accent-glow)] backdrop-blur-md transition-all cursor-pointer select-none"
+          className="fixed bottom-3 left-3 sm:bottom-5 sm:left-6 z-30 fade-on-typing flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-[var(--bg-surface,#0e0a1c)]/80 hover:bg-[var(--bg-surface,#0e0a1c)] border border-[var(--sub)]/30 hover:border-[var(--accent)] hover:shadow-[0_0_12px_var(--accent-glow)] backdrop-blur-md transition-all cursor-pointer select-none"
           title="Send feedback"
           aria-label="Send feedback"
         >
