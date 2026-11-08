@@ -19,6 +19,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
 
   const stringPathRef = useRef<SVGPathElement>(null);
@@ -64,6 +65,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
     setMessage("");
     setName("");
     setEmail("");
+    setValidationError(null);
     setCategory("general");
     setStatus("idle");
     onClose();
@@ -153,8 +155,29 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim() || status === "sending") return;
+    if (status === "sending") return;
 
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (trimmedName.length < 2) {
+      setValidationError("Please enter your name (at least 2 characters).");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setValidationError("Please enter a valid email address.");
+      return;
+    }
+
+    if (trimmedMessage.length < 5) {
+      setValidationError("Please enter your feedback (at least 5 characters).");
+      return;
+    }
+
+    setValidationError(null);
     setStatus("sending");
     try {
       await fetch("https://api.web3forms.com/submit", {
@@ -167,12 +190,10 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           access_key: "decc454e-5c14-4cbe-bf95-0e7e0034027a",
           subject: `[fabletype.studio] New ${category} feedback`,
           category,
-          name: name.trim() || "Anonymous",
-          email: email.trim() || "None",
-          contact: name.trim()
-            ? `${name.trim()} (${email.trim() || "no email"})`
-            : email.trim() || "Anonymous",
-          message: message.trim(),
+          name: trimmedName,
+          email: trimmedEmail,
+          contact: `${trimmedName} (${trimmedEmail})`,
+          message: trimmedMessage,
           page_url: typeof window !== "undefined" ? window.location.href : "https://fabletype.studio",
         }),
       });
@@ -581,6 +602,26 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           font-size: 15px;
         }
 
+        .ft-room .ft-validation-error {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 14px;
+          border-radius: 12px;
+          background: rgba(239, 68, 68, 0.12);
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          color: #fca5a5;
+          font-size: 13px;
+          font-weight: 500;
+          animation: ft-shake 0.3s ease;
+        }
+
+        @keyframes ft-shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-4px); }
+          75% { transform: translateX(4px); }
+        }
+
         .ft-room .inputs {
           display: flex;
           flex-direction: column;
@@ -907,18 +948,30 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
 
           <div className="login-heading">
             <h2>Send Feedback</h2>
-            <p>Share your thoughts to improve fabletype.studio</p>
+            <p>Light a thought for fabletype.studio</p>
           </div>
+
+          {validationError && (
+            <div className="ft-validation-error">
+              <span>⚠️</span>
+              <span>{validationError}</span>
+            </div>
+          )}
 
           <div className="inputs">
             <label className="input-wrap">
               <span className="input-icon user-icon" aria-hidden="true" />
               <input
                 type="text"
-                placeholder="Your Name (optional)"
+                placeholder="Your Name"
+                required
+                minLength={2}
                 autoComplete="name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === "Escape") {
@@ -933,10 +986,14 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
               <span className="input-icon mail-icon" aria-hidden="true" />
               <input
                 type="email"
-                placeholder="Email Address (optional)"
+                placeholder="Email Address"
+                required
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === "Escape") {
@@ -954,8 +1011,12 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                 rows={3}
                 placeholder="Your Feedback..."
                 required
+                minLength={5}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  if (validationError) setValidationError(null);
+                }}
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === "Escape") {
@@ -970,7 +1031,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           <button
             className="sign-in"
             type="submit"
-            disabled={!message.trim() || status === "sending" || status === "success"}
+            disabled={status === "sending" || status === "success"}
           >
             {status === "sending" ? (
               <>
