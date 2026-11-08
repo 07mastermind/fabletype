@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from "react
 import { Analytics } from "@vercel/analytics/react";
 import { ControlPill } from "./components/ControlPill.tsx";
 import { CustomTimeModal } from "./components/CustomTimeModal.tsx";
+import { FeedbackModal } from "./components/FeedbackModal.tsx";
 import { FocusFailOverlay } from "./components/FocusFailOverlay.tsx";
 import { LanguageModal } from "./components/LanguageModal.tsx";
 import { ThemeModal } from "./components/ThemeModal.tsx";
@@ -65,6 +66,7 @@ export default function App() {
   const [isThemeModalOpen, setIsThemeModalOpen] = useState<boolean>(false);
   const [isCustomTimeModalOpen, setIsCustomTimeModalOpen] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState<boolean>(false);
   const [focusFailure, setFocusFailure] = useState<FocusModeFailure | null>(null);
   const [finishedResult, setFinishedResult] = useState<TestResult | null>(null);
   const [resultPreviousPb, setResultPreviousPb] = useState(0);
@@ -161,6 +163,9 @@ export default function App() {
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if (magicBookState !== "closed") return;
+      if (isFeedbackModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (activeLesson && e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -183,7 +188,7 @@ export default function App() {
     };
     window.addEventListener("keydown", handleGlobalKeyDown, true);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown, true);
-  }, [handleRestart, magicBookState, activeLesson]);
+  }, [handleRestart, magicBookState, activeLesson, isFeedbackModalOpen]);
 
   // Auto-focus on mount and testKey change
   useEffect(() => {
@@ -196,7 +201,14 @@ export default function App() {
   // Page click: auto-focus input when no modal is open and target is not an interactive button
   useEffect(() => {
     const handlePageClick = (e: MouseEvent) => {
-      if (isThemeModalOpen || isCustomTimeModalOpen || isLangModalOpen || focusFailure || magicBookState !== "closed") {
+      if (
+        isThemeModalOpen ||
+        isCustomTimeModalOpen ||
+        isLangModalOpen ||
+        isFeedbackModalOpen ||
+        focusFailure ||
+        magicBookState !== "closed"
+      ) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -204,7 +216,8 @@ export default function App() {
         target?.closest("button") ||
         target?.closest("input") ||
         target?.closest("textarea") ||
-        target?.closest(".pure-black-modal")
+        target?.closest(".pure-black-modal") ||
+        target?.closest("#feedbackModalCard")
       ) {
         return;
       }
@@ -213,12 +226,19 @@ export default function App() {
 
     document.addEventListener("click", handlePageClick);
     return () => document.removeEventListener("click", handlePageClick);
-  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, focusFailure, magicBookState]);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, focusFailure, magicBookState]);
 
   // Any printable keydown: auto-focus input when no modal is open
   useEffect(() => {
     const handleGlobalPrintableKey = (e: KeyboardEvent) => {
-      if (isThemeModalOpen || isCustomTimeModalOpen || isLangModalOpen || focusFailure || magicBookState !== "closed") {
+      if (
+        isThemeModalOpen ||
+        isCustomTimeModalOpen ||
+        isLangModalOpen ||
+        isFeedbackModalOpen ||
+        focusFailure ||
+        magicBookState !== "closed"
+      ) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -239,7 +259,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleGlobalPrintableKey);
     return () => window.removeEventListener("keydown", handleGlobalPrintableKey);
-  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, focusFailure, magicBookState]);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, focusFailure, magicBookState]);
 
   // Mouse move reveals faded UI in place without disturbing test
   useEffect(() => {
@@ -525,6 +545,26 @@ export default function App() {
           onRestart={handleRestart}
         />
       )}
+
+      {/* Subtle Feedback Trigger (bottom-left, front typing page only) */}
+      {!activeLesson && !finishedResult && (
+        <button
+          type="button"
+          onClick={() => setIsFeedbackModalOpen(true)}
+          className="fixed bottom-5 left-6 z-30 fade-on-typing flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-[var(--bg-surface,#0e0a1c)]/80 hover:bg-[var(--bg-surface,#0e0a1c)] border border-[var(--sub)]/30 hover:border-[var(--accent)] hover:shadow-[0_0_12px_var(--accent-glow)] backdrop-blur-md transition-all cursor-pointer select-none"
+          title="Send feedback"
+          aria-label="Send feedback"
+        >
+          <span aria-hidden="true">💬</span>
+          <span>feedback</span>
+        </button>
+      )}
+
+      {/* Feedback Modal */}
+      <FeedbackModal
+        isOpen={isFeedbackModalOpen}
+        onClose={() => setIsFeedbackModalOpen(false)}
+      />
 
       {/* Vercel Web Analytics */}
       <Analytics />
