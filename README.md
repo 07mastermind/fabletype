@@ -2,6 +2,7 @@
 
 > High-performance, zero-latency typing studio combined with **The Magic Book**—an interactive 3D scholarly Computer Science curriculum, sub-frame pure TypeScript typing engine, and Monkeytype-fidelity smooth caret dynamics.
 
+[![Live Site](https://img.shields.io/badge/Live-fabletype.studio-8b5cf6.svg)](https://fabletype.studio)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vitejs.dev/)
@@ -10,17 +11,45 @@
 [![Three.js](https://img.shields.io/badge/Three.js-0.187-black.svg)](https://threejs.org/)
 [![Oxlint](https://img.shields.io/badge/Oxlint-1.81-orange.svg)](https://oxc.rs/)
 
+🔗 **[Launch fabletype.studio](https://fabletype.studio)** &nbsp;|&nbsp; 💻 **[GitHub Repository](https://github.com/07mastermind/fabletype)**
+
 ---
 
-## ⚡ Overview
+## ⚡ Overview & Why I Built This
 
-**fabletype.studio** is built for typists, engineers, and scholars who refuse to compromise between tactile typing performance and meaningful intellectual content.
+As a Computer Science student, I used to spend hours on typing websites chasing WPM by typing random, disconnected dictionary words. By the time I closed the tab, I had zero time left to revise my core CS subjects.
 
-The application pairs a sub-frame typing engine—running with zero React re-renders on keystrokes—with **The Magic Book**: a rich, interactive Computer Science curriculum rendered inside a custom 3D WebGL tome. Typists can practice standard competitive speed drills across curated corpora or master complex engineering topics across four untimed, in-depth tracks:
-- 📜 **JavaScript Under the Hood**: Engine architecture, event loops, V8 hidden classes, and closures.
-- 📐 **System Design**: Distributed consensus, caching topologies, message queues, and horizontal partitioning.
-- 🌳 **Data Structures & Algorithms**: Algorithmic complexity, tree balancing, dynamic programming, and graphs.
-- 🧠 **GenAI**: Attention mechanisms, transformer layers, embeddings, and KV-cache optimizations.
+**fabletype.studio** was engineered to solve that exact problem—built for typists, engineers, and scholars who refuse to compromise between tactile typing performance and meaningful intellectual content.
+
+The application pairs a sub-frame typing engine—running with zero React re-renders on keystrokes—with two signature experiences:
+1. **🎯 Focus Mode ("Accuracy Will Dominate"):** Most typing tests reward fast, sloppy typing. In Focus Mode, a single typo halts the run immediately, training pure 100% muscle-memory precision.
+2. **📖 The Magic Book:** A rich, interactive Computer Science curriculum rendered inside a custom 3D WebGL tome. Typists can practice standard competitive speed drills across curated corpora or master complex engineering topics across four untimed, in-depth tracks:
+   - 📜 **JavaScript Under the Hood**: Engine architecture, event loops, V8 hidden classes, and closures.
+   - 📐 **System Design**: Distributed consensus, caching topologies, message queues, and horizontal partitioning.
+   - 🌳 **Data Structures & Algorithms**: Algorithmic complexity, tree balancing, dynamic programming, and graphs.
+   - 🧠 **GenAI**: Attention mechanisms, transformer layers, embeddings, and KV-cache optimizations.
+
+---
+
+## 🏗️ Hybrid Architecture: React Shell + Imperative DOM Engine
+
+Standard React state (`useState` per keystroke) triggers Virtual DOM diffing across hundreds of character nodes 10+ times per second at 100 WPM, introducing input lag and caret stutter. **fabletype.studio** separates UI state from the hot keystroke loop:
+
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        REACT 19 APPLICATION SHELL                       │
+│   TopBar • Theme/Language Modals • MagicBook Portal • ResultScreen      │
+└───────────────────┬─────────────────────────────────┬───────────────────┘
+                    │ Mounts Once                     │ Low-Frequency State
+                    ▼                                 ▼
+┌───────────────────────────────────────┐ ┌───────────────────────────────┐
+│   IMPERATIVE VANILLA DOM HOT PATH     │ │   INTERACTIVE STUDIO EXTRAS   │
+│ • Pure TS Engine (O(1) keystroke loop)│ │ • Three.js 60fps 3D Book Dive │
+│ • 60fps rAF Caret (translate3d)       │ │ • Ref-Driven SVG Lamp Physics │
+│ • Direct <letter> classList mutation  │ │ • Pointer Conic Spotlights    │
+│ • Zero React re-renders while typing  │ │ • 2x Retina Canvas Screenshot │
+└───────────────────────────────────────┘ └───────────────────────────────┘
+```
 
 ---
 
@@ -30,7 +59,7 @@ The application pairs a sub-frame typing engine—running with zero React re-ren
 Traditional web-based typing apps suffer from micro-stutter because triggering React state updates or Context providers on keydown introduces layout thrashing and garbage collection spikes.
 
 - **Zero React State on Keystrokes:** React renders only the outer application scaffolding. The typing arena is managed directly by a pure TypeScript engine in `src/engine/` and `src/arena/`.
-- **Single-Pass DOM Mounting:** Passage words and characters are mounted once into `<letter>` nodes grouped within `.word` containers. On every keydown, only the targeted character's class is mutated (`correct`, `incorrect`, `extra`).
+- **Single-Pass DOM Mounting:** Passage words and characters are mounted once into `<letter>` nodes grouped within `.word` containers (`Fira Code` with ligatures disabled). On every keydown, only the targeted character's class is mutated (`correct`, `incorrect`, `extra`).
 - **N-Key Rollover Capture:** A hidden `<textarea>` captures raw keyboard events without console logging, intermediate math, or layout re-computation in the hot path.
 - **Batched Metrics:** WPM, raw speed, consistency, and accuracy are calculated on a throttled 1-second interval or upon test completion, keeping the critical typing loop strictly $O(1)$.
 
@@ -52,18 +81,20 @@ Traditional web-based typing apps suffer from micro-stutter because triggering R
 ### 3. The Magic Book (Pure Three.js 60fps Entrance)
 - **Procedural 3D Tome:** Built with Three.js (0.187), featuring realistic leather covers, gold corner brackets, embossed bookmark ribbons, and thick parchment page stacks.
 - **Fanning Flyleaves:** 6 individual flyleaf pages fan outward along an exponential progressive curve as the book swings open.
-- **CatmullRomCurve3 Crane Dive:** A continuous 3D camera spline arcs overhead and dives seamlessly into the open spread, transitioning from WebGL into the library UI without frame hitching.
-- **Pre-Warmed Assets & Memory Hygiene:** Textures and shader programs pre-warm inside `requestIdleCallback` after initial homepage mount. Explicit disposal cleans up geometries, materials, and WebGL contexts upon exit.
+- **CatmullRomCurve3 Crane Dive:** A continuous 3D camera spline arcs overhead and dives seamlessly into the open spread, transitioning from WebGL into the library UI without frame hitching or loading screens.
+- **Pre-Warmed Assets & Memory Hygiene:** Textures, shader programs, and curriculum DOM views pre-warm behind the intro overlay so transitions happen in `0ms`. Explicit disposal cleans up geometries, materials, and WebGL contexts upon exit.
 
 ### 4. Untimed Curriculum & Gamified Progression
 - **Stopwatch-Based Study:** Lessons in The Magic Book run in untimed mode, allowing typists to focus on deep conceptual reading, technical syntax, and cadence.
 - **Unified Magic Book PB:** High scores are tracked through an isolated unified local key (`fabletype_magicbook_global_pb`), separate from standard timed mode personal bests.
 - **PB-Gated Progression:** When completing a lesson, hitting `Enter` instantly advances to the next sequential chapter, celebrating record runs with confetti cannons.
 
-### 5. Studio Modes & Visual Themes
-- **Competitive Time Modes:** Standard `15s`, `30s`, `60s`, `120s`, and custom duration tests.
+### 5. Studio Modes, Telemetry & Interactive Desk Lamp Room
+- **Competitive Time Modes:** Standard `15s`, `30s`, `60s`, `120s`, and custom duration tests styled with `JetBrains Mono` control pills and pointer-tracked conic spotlights.
 - **Corpora Options:** Curated `english` and `english 10k` vocabularies with toggles for `@ punctuation` and `# numbers`.
 - **Focus Mode ("Accuracy Will Dominate"):** A sticky zero-tolerance mode where any single mistake halts the test immediately, accompanied by a dynamic deadline-based PB Pace Caret (`12000 / WPM` ms per character) and fractured character animation.
+- **Native 2x Retina Result Screenshots:** Post-test telemetry (`ResultScreen.tsx`) includes a zero-dependency HTML5 `<canvas>` compositor that serializes the live WPM chart and stats into a crisp PNG and copies it directly to the clipboard.
+- **Interactive Desk Lamp & Fireflies Feedback Room:** Clicking `💬 feedback` on the front page opens a dark studio room (`FeedbackModal.tsx`). Pulling the physics-driven SVG lamp cord (`useRef` direct DOM path manipulation at 60fps) illuminates a warm light cone, spawns floating fireflies, and reveals a glassmorphic Web3Forms feedback card with strict keyboard isolation.
 - **OLED & Daylight Themes:**
   1. `dark-husqy-purple`: Pure OLED `#000000` with high-blue electric violet accents.
   2. `dark-aesthetic-gold`: Pure OLED `#000000` with solar gold and warm amber highlights.
@@ -80,6 +111,7 @@ Traditional web-based typing apps suffer from micro-stutter because triggering R
 | **Language** | [TypeScript](https://www.typescriptlang.org/) (Strict) | Fully typed state machines, zero `any`, rigorous interface contracts |
 | **Bundler & Tooling** | [Vite 8](https://vitejs.dev/) | Sub-second HMR, Rollup vendor chunk-splitting (`vendor-three`, `vendor-chart`) |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) | Design tokens, GPU-accelerated transforms, responsive glassmorphism |
+| **Typography** | `Fira Code` & `JetBrains Mono` | Zero-ligature monospace arena words and crisp control pills |
 | **3D Graphics** | [Three.js 0.187](https://threejs.org/) | Procedural 3D tome, fanning flyleaves, spline camera choreography |
 | **Data Visualization** | [Chart.js 4](https://www.chartjs.org/) | Spline WPM/Raw/Burst curves, error overlays, PB indicator crowns |
 | **Testing** | [Vitest 5](https://vitest.dev/) | 91 unit test suites covering engine, stats, caret physics, and course data |
@@ -89,8 +121,8 @@ Traditional web-based typing apps suffer from micro-stutter because triggering R
 
 ## 📁 Project Structure
 
-```
-falcontype/
+```text
+fabletype/
 ├── public/
 │   └── favicon.svg           # Custom anime falcon & open storybook SVG icon
 ├── src/
@@ -109,11 +141,12 @@ falcontype/
 │   │   ├── BrandLogo.tsx     # Animated top-bar logo
 │   │   ├── ControlPill.tsx   # Time mode, punctuation, number, and language pills
 │   │   ├── CustomTimeModal.tsx # Custom duration test configuration modal
+│   │   ├── FeedbackModal.tsx # Interactive SVG Desk Lamp & Fireflies Web3Forms room
 │   │   ├── FocusFailOverlay.tsx# Focus mode fracture transition overlay
 │   │   ├── LanguageModal.tsx # Vocabulary selector modal
 │   │   ├── MagicBook.tsx     # The Magic Book curriculum portal & course viewer
 │   │   ├── MagicBookCinematic.tsx # Three.js 60fps 3D book-opening sequence
-│   │   ├── ResultScreen.tsx  # Post-test Chart.js telemetry, stats, and diff viewer
+│   │   ├── ResultScreen.tsx  # Post-test Chart.js telemetry, stats, and 2x PNG screenshot
 │   │   ├── ThemeModal.tsx    # Theme selection modal
 │   │   ├── TopBar.tsx        # Navigation header with mode and drawer triggers
 │   │   └── TypingArena.tsx   # React mount container for the imperative engine
@@ -137,7 +170,7 @@ falcontype/
 │   ├── index.css             # Tailwind 4 directives, CSS variables, and keyframe animations
 │   ├── App.tsx               # Root component, view routing, and background pre-warming
 │   └── main.tsx              # React DOM entry point
-├── index.html                # HTML template with custom favicon and meta tags
+├── index.html                # HTML template with custom favicon, fonts, and meta tags
 ├── vite.config.ts            # Vite configuration with vendor chunk-splitting
 └── package.json
 ```
@@ -155,8 +188,8 @@ falcontype/
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/your-username/falcontype.git
-cd falcontype
+git clone [https://github.com/07mastermind/fabletype.git](https://github.com/07mastermind/fabletype.git)
+cd fabletype
 npm install
 ```
 
@@ -199,6 +232,14 @@ Fabletype provides tailored OLED black and daylight palettes:
 - `dark-aesthetic-gold`: Pure OLED `#000000` base with solar gold accents.
 - `light-husqy-purple`: Daylight-ready lavender and indigo contrast.
 - `light-aesthetic-gold`: Daylight-ready warm ivory and gold borders.
+
+---
+
+## 👤 Author
+
+**Mohammed Imran** ([@07mastermind](https://github.com/07mastermind))
+- 🌐 **Live App:** [https://fabletype.studio](https://fabletype.studio)
+- 💻 **GitHub:** [https://github.com/07mastermind](https://github.com/07mastermind)
 
 ---
 
