@@ -8,6 +8,7 @@ import { LanguageModal } from "./components/LanguageModal.tsx";
 import { ThemeModal } from "./components/ThemeModal.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { TypingArena } from "./components/TypingArena.tsx";
+import { WelcomeModal, HIDE_WELCOME_KEY } from "./components/WelcomeModal.tsx";
 import type { TimeMode } from "./constants/modes.ts";
 import { THEMES, type ThemeName } from "./constants/theme.ts";
 import type { FocusModeFailure, TestResult } from "./engine/types.ts";
@@ -65,6 +66,14 @@ export default function App() {
   const [isCustomTimeModalOpen, setIsCustomTimeModalOpen] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState<boolean>(false);
+  const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(HIDE_WELCOME_KEY) !== "true";
+    } catch {
+      return true;
+    }
+  });
   const [focusFailure, setFocusFailure] = useState<FocusModeFailure | null>(null);
   const [finishedResult, setFinishedResult] = useState<TestResult | null>(null);
   const [resultPreviousPb, setResultPreviousPb] = useState(0);
@@ -157,11 +166,32 @@ export default function App() {
     }
   }, [activeCourse, activeLesson, handleRestart]);
 
+  // Welcome Modal handlers
+  const handleCloseWelcomeModal = useCallback(() => {
+    setIsWelcomeModalOpen(false);
+    requestAnimationFrame(() => {
+      document.getElementById("wordsInput")?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  const handleWelcomeActivateFocus = useCallback(() => {
+    setFocusMode(true);
+    setIsWelcomeModalOpen(false);
+    requestAnimationFrame(() => {
+      document.getElementById("wordsInput")?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  const handleWelcomeOpenMagicBook = useCallback(() => {
+    setIsWelcomeModalOpen(false);
+    setMagicBookState("cinematic");
+  }, []);
+
   // Global Tab Quick Restart Interception
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if (magicBookState !== "closed") return;
-      if (isFeedbackModalOpen) return;
+      if (isFeedbackModalOpen || isWelcomeModalOpen) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (activeLesson && e.key === "Escape") {
@@ -186,15 +216,15 @@ export default function App() {
     };
     window.addEventListener("keydown", handleGlobalKeyDown, true);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown, true);
-  }, [handleRestart, magicBookState, activeLesson, isFeedbackModalOpen]);
+  }, [handleRestart, magicBookState, activeLesson, isFeedbackModalOpen, isWelcomeModalOpen]);
 
   // Auto-focus on mount and testKey change
   useEffect(() => {
-    if (magicBookState !== "closed") return;
+    if (magicBookState !== "closed" || isWelcomeModalOpen) return;
     requestAnimationFrame(() => {
       document.getElementById("wordsInput")?.focus({ preventScroll: true });
     });
-  }, [testKey, magicBookState]);
+  }, [testKey, magicBookState, isWelcomeModalOpen]);
 
   // Page click: auto-focus input when no modal is open and target is not an interactive button
   useEffect(() => {
@@ -204,6 +234,7 @@ export default function App() {
         isCustomTimeModalOpen ||
         isLangModalOpen ||
         isFeedbackModalOpen ||
+        isWelcomeModalOpen ||
         focusFailure ||
         magicBookState !== "closed"
       ) {
@@ -215,7 +246,8 @@ export default function App() {
         target?.closest("input") ||
         target?.closest("textarea") ||
         target?.closest(".pure-black-modal") ||
-        target?.closest("#feedbackModalCard")
+        target?.closest("#feedbackModalCard") ||
+        target?.closest("#welcomeModalCard")
       ) {
         return;
       }
@@ -224,7 +256,7 @@ export default function App() {
 
     document.addEventListener("click", handlePageClick);
     return () => document.removeEventListener("click", handlePageClick);
-  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, focusFailure, magicBookState]);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, isWelcomeModalOpen, focusFailure, magicBookState]);
 
   // Any printable keydown: auto-focus input when no modal is open
   useEffect(() => {
@@ -234,6 +266,7 @@ export default function App() {
         isCustomTimeModalOpen ||
         isLangModalOpen ||
         isFeedbackModalOpen ||
+        isWelcomeModalOpen ||
         focusFailure ||
         magicBookState !== "closed"
       ) {
@@ -257,7 +290,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleGlobalPrintableKey);
     return () => window.removeEventListener("keydown", handleGlobalPrintableKey);
-  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, focusFailure, magicBookState]);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, isWelcomeModalOpen, focusFailure, magicBookState]);
 
   // Mouse move reveals faded UI in place without disturbing test
   useEffect(() => {
@@ -561,6 +594,14 @@ export default function App() {
       <FeedbackModal
         isOpen={isFeedbackModalOpen}
         onClose={() => setIsFeedbackModalOpen(false)}
+      />
+
+      {/* Welcome Modal */}
+      <WelcomeModal
+        isOpen={isWelcomeModalOpen}
+        onClose={handleCloseWelcomeModal}
+        onActivateFocusMode={handleWelcomeActivateFocus}
+        onOpenMagicBook={handleWelcomeOpenMagicBook}
       />
 
       {/* Vercel Web Analytics */}
