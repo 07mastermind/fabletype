@@ -77,10 +77,12 @@ export class ArenaController {
   private lastSecondErrors = 0;
   private currentSecond = 0;
 
-  // Line scrolling (3-line lock)
-  private currentScrollY = 0;
+  // Line scrolling (3-line locked height with native smooth scrolling)
+  private currentTargetScroll = 0;
   private lineHeight = 40; // calibrated on init
-  private isScrolling = false;
+  private userHasManuallyScrolled = false;
+  private isProgrammaticScrolling = false;
+  private scrollEndTimeoutId: number | null = null;
 
   // Latency measurement
   private keydownTime = 0;
@@ -96,6 +98,8 @@ export class ArenaController {
   private handleWrapperClickBound: () => void;
   private handleWindowFocusBound: () => void;
   private handleVisibilityChangeBound: () => void;
+  private handleUserWheelOrTouchBound: () => void;
+  private handleScrollBound: () => void;
 
   private destroyed = false;
 
@@ -128,6 +132,19 @@ export class ArenaController {
     this.handleVisibilityChangeBound = () => {
       if (document.visibilityState === "visible") {
         this.focusInput();
+      }
+    };
+    this.handleUserWheelOrTouchBound = () => {
+      this.isProgrammaticScrolling = false;
+      this.userHasManuallyScrolled = true;
+      if (this.scrollEndTimeoutId !== null) {
+        window.clearTimeout(this.scrollEndTimeoutId);
+        this.scrollEndTimeoutId = null;
+      }
+    };
+    this.handleScrollBound = () => {
+      if (!this.isProgrammaticScrolling) {
+        this.userHasManuallyScrolled = true;
       }
     };
 
@@ -189,8 +206,15 @@ export class ArenaController {
 
       // Lock wrapper to strictly 3 lines
       this.wrapperEl.style.height = `${this.lineHeight * 3}px`;
-      this.currentScrollY = 0;
-      this.wordsEl.style.transform = "translate3d(0, 0, 0)";
+      this.wrapperEl.style.scrollBehavior = "auto";
+      this.wrapperEl.scrollTop = 0;
+      this.wordsEl.style.transform = "";
+      this.currentTargetScroll = 0;
+      this.userHasManuallyScrolled = false;
+      this.isProgrammaticScrolling = false;
+      requestAnimationFrame(() => {
+        if (this.wrapperEl) this.wrapperEl.style.scrollBehavior = "";
+      });
 
       // Set initial timer text if element provided
       if (this.options.timerEl) {
@@ -247,6 +271,9 @@ export class ArenaController {
     this.inputEl.addEventListener("input", this.handleInputBound);
     this.wrapperEl.addEventListener("pointerdown", this.handleWrapperClickBound);
     this.wrapperEl.addEventListener("click", this.handleWrapperClickBound);
+    this.wrapperEl.addEventListener("wheel", this.handleUserWheelOrTouchBound, { passive: true });
+    this.wrapperEl.addEventListener("touchmove", this.handleUserWheelOrTouchBound, { passive: true });
+    this.wrapperEl.addEventListener("scroll", this.handleScrollBound, { passive: true });
     window.addEventListener("resize", this.handleWindowResizeBound);
     window.addEventListener("focus", this.handleWindowFocusBound);
     document.addEventListener("visibilitychange", this.handleVisibilityChangeBound);
@@ -495,6 +522,8 @@ export class ArenaController {
       }
     }
     this.cacheCharPositions();
+    this.currentTargetScroll = -1;
+    this.checkLineScroll(false);
     this.updatePaceCaretPosition(false);
     this.updateCaretPosition(false);
   }
@@ -620,8 +649,8 @@ export class ArenaController {
       targetCharacter,
       isEndOfChar,
       smooth,
-      this.currentScrollY,
-      this.isScrolling,
+      0,
+      false,
       cached,
     );
 
@@ -639,52 +668,60 @@ export class ArenaController {
 
   /* ───────────────────── 3-Line Smooth Scroll ───────────────────── */
 
-  private checkLineScroll(): void {
-    if (this.isScrolling || this.state.wordIndex >= this.wordEls.length) return;
+  private checkLineScroll(smooth: boolean = true): void {
+    if (this.state.wordIndex >= this.wordEls.length) return;
 
     const currentWordEl = this.wordEls[this.state.wordIndex];
-    // Baseline top relative to words container
+    if (!currentWordEl) return;
+
+    // Word top offset relative to #words container
     const wordTop = currentWordEl.offsetTop;
+    const currentScroll = this.wrapperEl.scrollTop;
 
     // Lock typing on middle line (Line 2):
-    const visibleLine = Math.round((wordTop - this.currentScrollY) / this.lineHeight);
+    // Line 1: 0..lineHeight -> targetScroll = 0
+    // Line 2: lineHeight..2*lineHeight -> targetScroll = 0
+    // Line 3: 2*lineHeight..3*lineHeight -> targetScroll = lineHeight
+    // Line N: (N-1)*lineHeight..N*lineHeight -> targetScroll = (N-2)*lineHeight
+    const targetScroll = Math.max(0, wordTop - this.lineHeight);
 
-    if (visibleLine >= 2) {
-      this.isScrolling = true;
-      const jumpAmount = this.lineHeight;
-      this.currentScrollY += jumpAmount;
+    const viewportHeight = this.wrapperEl.clientHeight || (this.lineHeight * 3);
+    const isOutOfView =
+      wordTop < currentScroll || wordTop + this.lineHeight > currentScroll + viewportHeight;
 
-      // Animate upward over 125ms
-      this.wordsEl.style.transition = "transform 125ms ease";
-      this.wordsEl.style.transform = `translate3d(0, -${this.currentScrollY}px, 0)`;
+    const isTargetDifferent = targetScroll !== this.currentTargetScroll;
+    const isUserScrolledAway =
+      (this.userHasManuallyScrolled || isOutOfView) &&
+      Math.abs(currentScroll - targetScroll) >= 4;
 
-      // Immediately update caret target with adjusted scroll
-      this.updateCaretPosition(true);
-      this.updatePaceCaretPosition(true);
+    if (isTargetDifferent || isUserScrolledAway) {
+      this.userHasManuallyScrolled = false;
+      this.currentTargetScroll = targetScroll;
+      this.scrollToTarget(targetScroll, smooth);
+    }
+  }
 
-      window.setTimeout(() => {
-        if (this.destroyed) return;
-        this.wordsEl.style.transition = "";
-        this.isScrolling = false;
-      }, 125);
-    } else if (visibleLine < 1 && this.currentScrollY > 0) {
-      this.isScrolling = true;
-      const jumpAmount = this.lineHeight;
-      this.currentScrollY = Math.max(0, this.currentScrollY - jumpAmount);
+  private scrollToTarget(targetScroll: number, smooth: boolean = true): void {
+    if (!this.wrapperEl) return;
+    if (smooth) {
+      this.isProgrammaticScrolling = true;
+      if (this.scrollEndTimeoutId !== null) {
+        window.clearTimeout(this.scrollEndTimeoutId);
+      }
+      this.scrollEndTimeoutId = window.setTimeout(() => {
+        this.isProgrammaticScrolling = false;
+      }, 350);
 
-      // Animate downward over 125ms
-      this.wordsEl.style.transition = "transform 125ms ease";
-      this.wordsEl.style.transform = `translate3d(0, -${this.currentScrollY}px, 0)`;
-
-      // Immediately update caret target with adjusted scroll
-      this.updateCaretPosition(true);
-      this.updatePaceCaretPosition(true);
-
-      window.setTimeout(() => {
-        if (this.destroyed) return;
-        this.wordsEl.style.transition = "";
-        this.isScrolling = false;
-      }, 125);
+      this.wrapperEl.scrollTo({ top: targetScroll, behavior: "smooth" });
+    } else {
+      this.isProgrammaticScrolling = true;
+      const prevBehavior = this.wrapperEl.style.scrollBehavior;
+      this.wrapperEl.style.scrollBehavior = "auto";
+      this.wrapperEl.scrollTop = targetScroll;
+      requestAnimationFrame(() => {
+        if (this.wrapperEl) this.wrapperEl.style.scrollBehavior = prevBehavior;
+        this.isProgrammaticScrolling = false;
+      });
     }
   }
 
@@ -862,7 +899,7 @@ export class ArenaController {
       const targetChar = letterEls.length > 0 ? (letterEls[letterEls.length - 1] as HTMLElement) : lastWord;
       return {
         x: Math.round((lastWord.offsetLeft + targetChar.offsetLeft + targetChar.offsetWidth) * 100) / 100,
-        y: Math.round((lastWord.offsetTop + targetChar.offsetTop + (targetChar.offsetHeight - caretHeight) / 2 - this.currentScrollY) * 100) / 100,
+        y: Math.round((lastWord.offsetTop + targetChar.offsetTop + (targetChar.offsetHeight - caretHeight) / 2) * 100) / 100,
       };
     }
 
@@ -879,14 +916,14 @@ export class ArenaController {
     if (letterIndex < letterEls.length) {
       const targetChar = letterEls[letterIndex] as HTMLElement;
       x = wordLeft + targetChar.offsetLeft;
-      y = wordTop + targetChar.offsetTop + (targetChar.offsetHeight - caretHeight) / 2 - this.currentScrollY;
+      y = wordTop + targetChar.offsetTop + (targetChar.offsetHeight - caretHeight) / 2;
     } else if (letterEls.length > 0) {
       const lastChar = letterEls[letterEls.length - 1] as HTMLElement;
       x = wordLeft + lastChar.offsetLeft + lastChar.offsetWidth;
-      y = wordTop + lastChar.offsetTop + (lastChar.offsetHeight - caretHeight) / 2 - this.currentScrollY;
+      y = wordTop + lastChar.offsetTop + (lastChar.offsetHeight - caretHeight) / 2;
     } else {
       x = wordLeft;
-      y = wordTop + (wordEl.offsetHeight - caretHeight) / 2 - this.currentScrollY;
+      y = wordTop + (wordEl.offsetHeight - caretHeight) / 2;
     }
 
     return {
@@ -1110,6 +1147,13 @@ export class ArenaController {
     this.inputEl.removeEventListener("input", this.handleInputBound);
     this.wrapperEl.removeEventListener("pointerdown", this.handleWrapperClickBound);
     this.wrapperEl.removeEventListener("click", this.handleWrapperClickBound);
+    this.wrapperEl.removeEventListener("wheel", this.handleUserWheelOrTouchBound);
+    this.wrapperEl.removeEventListener("touchmove", this.handleUserWheelOrTouchBound);
+    this.wrapperEl.removeEventListener("scroll", this.handleScrollBound);
+    if (this.scrollEndTimeoutId !== null) {
+      window.clearTimeout(this.scrollEndTimeoutId);
+      this.scrollEndTimeoutId = null;
+    }
     window.removeEventListener("resize", this.handleWindowResizeBound);
     window.removeEventListener("focus", this.handleWindowFocusBound);
     document.removeEventListener("visibilitychange", this.handleVisibilityChangeBound);

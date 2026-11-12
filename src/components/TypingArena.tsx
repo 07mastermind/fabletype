@@ -191,11 +191,11 @@ export function TypingArena({
         </div>
       </div>
 
-      {/* Monkeytype DOM #wordsWrapper (100% container width, 3-line locked height) */}
+      {/* Monkeytype DOM #wordsWrapper (100% container width, 3-line locked height, native vertical scroll) */}
       <div
         id="wordsWrapper"
         ref={wrapperRef}
-        className="w-full relative touch-manipulation"
+        className="w-full relative touch-manipulation overscroll-contain overflow-y-auto pr-1"
         tabIndex={-1}
       >
         <input

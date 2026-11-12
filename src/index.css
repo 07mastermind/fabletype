@@ -387,11 +387,35 @@ body::-webkit-scrollbar {
 
 #wordsWrapper {
   position: relative;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   cursor: text;
   user-select: none;
   width: 100%;
   max-width: 1520px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 180, 140, 0.15) transparent;
+}
+
+#wordsWrapper::-webkit-scrollbar {
+  width: 4px;
+}
+
+#wordsWrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#wordsWrapper::-webkit-scrollbar-thumb {
+  background: rgba(212, 180, 140, 0.15);
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
+}
+
+#wordsWrapper:hover::-webkit-scrollbar-thumb,
+#wordsWrapper::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 180, 140, 0.25);
 }
 
 #wordsInput {

@@ -66,14 +66,7 @@ export default function App() {
   const [isCustomTimeModalOpen, setIsCustomTimeModalOpen] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState<boolean>(false);
-  const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return localStorage.getItem(HIDE_WELCOME_KEY) !== "true";
-    } catch {
-      return true;
-    }
-  });
+  const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState<boolean>(false);
   const [focusFailure, setFocusFailure] = useState<FocusModeFailure | null>(null);
   const [finishedResult, setFinishedResult] = useState<TestResult | null>(null);
   const [resultPreviousPb, setResultPreviousPb] = useState(0);
@@ -167,6 +160,13 @@ export default function App() {
   }, [activeCourse, activeLesson, handleRestart]);
 
   // Welcome Modal handlers
+  const handleOpenWelcomeModal = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setIsWelcomeModalOpen(true);
+  }, []);
+
   const handleCloseWelcomeModal = useCallback(() => {
     setIsWelcomeModalOpen(false);
     requestAnimationFrame(() => {
@@ -185,6 +185,24 @@ export default function App() {
   const handleWelcomeOpenMagicBook = useCallback(() => {
     setIsWelcomeModalOpen(false);
     setMagicBookState("cinematic");
+  }, []);
+
+  // Staged launch delay (300ms) for WelcomeModal on initial page load / refresh
+  useEffect(() => {
+    let shouldOpen = false;
+    try {
+      shouldOpen = localStorage.getItem(HIDE_WELCOME_KEY) !== "true";
+    } catch {
+      shouldOpen = true;
+    }
+
+    if (!shouldOpen) return;
+
+    const timer = setTimeout(() => {
+      setIsWelcomeModalOpen(true);
+    }, 300);
+
+    return () => clearTimeout(timer);
   }, []);
 
   // Global Tab Quick Restart Interception
@@ -587,6 +605,20 @@ export default function App() {
         >
           <span aria-hidden="true">💬</span>
           <span>feedback</span>
+        </button>
+      )}
+
+      {/* Subtle Guide Trigger (bottom-right, front typing page only) */}
+      {!activeLesson && !finishedResult && (
+        <button
+          type="button"
+          onClick={handleOpenWelcomeModal}
+          className="fixed bottom-3 right-3 sm:bottom-5 sm:right-6 z-30 fade-on-typing flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono font-medium border border-white/10 bg-white/[0.03] text-zinc-400 hover:text-amber-200 hover:border-amber-400/40 hover:shadow-[0_0_15px_rgba(245,158,11,0.2)] transition-all duration-200 cursor-pointer select-none backdrop-blur-md"
+          title="Open Guide"
+          aria-label="Open Guide"
+        >
+          <span aria-hidden="true">✨</span>
+          <span>guide</span>
         </button>
       )}
 
