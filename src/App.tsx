@@ -44,8 +44,18 @@ export default function App() {
       : "dark-husqy-purple";
   });
 
-  // Focus Mode state (sticky toggle, never auto-resets)
-  const [focusMode, setFocusMode] = useState<boolean>(false);
+  // Focus Mode state (defaults to ON; sticky toggle persisted in localStorage)
+  const [focusMode, setFocusMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("ft_focus_mode_v2");
+      if (saved !== null) {
+        return saved === "true";
+      }
+    } catch {
+      // fallback to default ON
+    }
+    return true;
+  });
 
   // Test configuration: initial defaults english and 30s
   const [timeDuration, setTimeDuration] = useState<TimeMode>(30);
@@ -90,7 +100,12 @@ export default function App() {
 
   // Save Focus Mode
   useEffect(() => {
-    localStorage.setItem("ft_focus_mode", String(focusMode));
+    try {
+      localStorage.setItem("ft_focus_mode_v2", String(focusMode));
+      localStorage.setItem("ft_focus_mode", String(focusMode));
+    } catch {
+      // ignore
+    }
   }, [focusMode]);
 
   // PB computation for current config or active lesson
