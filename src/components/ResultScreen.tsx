@@ -28,6 +28,7 @@ interface ResultScreenProps {
   onNextLesson?: () => void;
   lessonTitle?: string;
   courseTitle?: string;
+  onOpenFeedFable?: () => void;
 }
 
 type ToggleKey = "scale" | "pb" | "raw" | "burst" | "errors";
@@ -302,6 +303,7 @@ export function ResultScreen({
   onNextLesson,
   lessonTitle,
   courseTitle,
+  onOpenFeedFable,
 }: ResultScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart<"line"> | null>(null);
@@ -906,6 +908,22 @@ export function ResultScreen({
                 </>
               )}
             </button>
+
+            {onOpenFeedFable && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onOpenFeedFable();
+                }}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-amber-200 bg-[var(--bg-surface)] border border-[var(--sub)]/30 hover:border-amber-400/40 hover:shadow-[0_0_12px_rgba(217,149,67,0.2)] active:scale-95 transition-all cursor-pointer shadow-sm select-none"
+                title="Support fabletype.studio"
+                aria-label="Support"
+              >
+                <span aria-hidden="true">🪶</span>
+                <span>support</span>
+              </button>
+            )}
           </div>
 
           {!canAdvanceViaEnter && (
@@ -961,6 +979,22 @@ export function ResultScreen({
               </>
             )}
           </button>
+
+          {onOpenFeedFable && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenFeedFable();
+              }}
+              className="flex items-center gap-2 px-6 py-2.5 rounded-full text-base font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-amber-200 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-amber-400/40 hover:shadow-[0_0_12px_rgba(217,149,67,0.2)] active:scale-95 transition-all cursor-pointer shadow-sm select-none"
+              title="Support fabletype.studio"
+              aria-label="Support"
+            >
+              <span aria-hidden="true">🪶</span>
+              <span>support</span>
+            </button>
+          )}
         </div>
       )}
     </div>

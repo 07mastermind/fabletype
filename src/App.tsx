@@ -3,6 +3,8 @@ import { Analytics } from "@vercel/analytics/react";
 import { ControlPill } from "./components/ControlPill.tsx";
 import { CustomTimeModal } from "./components/CustomTimeModal.tsx";
 import { FeedbackModal } from "./components/FeedbackModal.tsx";
+import { FeedFableModal } from "./components/FeedFableModal.tsx";
+import { SupporterThankYouModal } from "./components/SupporterThankYouModal.tsx";
 import { FocusFailOverlay } from "./components/FocusFailOverlay.tsx";
 import { LanguageModal } from "./components/LanguageModal.tsx";
 import { ThemeModal } from "./components/ThemeModal.tsx";
@@ -76,7 +78,28 @@ export default function App() {
   const [isCustomTimeModalOpen, setIsCustomTimeModalOpen] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState<boolean>(false);
+  const [isFeedFableModalOpen, setIsFeedFableModalOpen] = useState<boolean>(false);
+  const [isSupporterThankYouOpen, setIsSupporterThankYouOpen] = useState<boolean>(false);
+  const [isSupporter, setIsSupporter] = useState<boolean>(() => {
+    try { return localStorage.getItem("fabletype_supporter") === "true"; } catch { return false; }
+  });
   const [isWelcomeModalOpen, setIsWelcomeModalOpen] = useState<boolean>(false);
+
+  // Post-payment redirect celebration: /?supported=true or /?supporter=true
+  const [supportRedirectHandled] = useState<boolean>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("supported") === "true" || params.get("supporter") === "true") {
+        window.history.replaceState({}, "", window.location.pathname);
+        localStorage.setItem("fabletype_supporter", "true");
+        if (!localStorage.getItem("fabletype_supporter_since")) {
+          localStorage.setItem("fabletype_supporter_since", new Date().toISOString());
+        }
+        return true;
+      }
+    } catch { /* ignore */ }
+    return false;
+  });
   const [focusFailure, setFocusFailure] = useState<FocusModeFailure | null>(null);
   const [finishedResult, setFinishedResult] = useState<TestResult | null>(null);
   const [resultPreviousPb, setResultPreviousPb] = useState(0);
@@ -203,7 +226,17 @@ export default function App() {
   }, []);
 
   // Staged launch delay (300ms) for WelcomeModal on initial page load / refresh
+  // Suppress if the user just returned from a support payment redirect
   useEffect(() => {
+    if (supportRedirectHandled) {
+      // Open the supporter thank-you modal instead
+      const timer = setTimeout(() => {
+        setIsSupporter(true);
+        setIsSupporterThankYouOpen(true);
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+
     let shouldOpen = false;
     try {
       shouldOpen = localStorage.getItem(HIDE_WELCOME_KEY) !== "true";
@@ -218,13 +251,13 @@ export default function App() {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [supportRedirectHandled]);
 
   // Global Tab Quick Restart Interception
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if (magicBookState !== "closed") return;
-      if (isFeedbackModalOpen || isWelcomeModalOpen) return;
+      if (isFeedbackModalOpen || isWelcomeModalOpen || isFeedFableModalOpen || isSupporterThankYouOpen) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
       if (activeLesson && e.key === "Escape") {
@@ -249,15 +282,15 @@ export default function App() {
     };
     window.addEventListener("keydown", handleGlobalKeyDown, true);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown, true);
-  }, [handleRestart, magicBookState, activeLesson, isFeedbackModalOpen, isWelcomeModalOpen]);
+  }, [handleRestart, magicBookState, activeLesson, isFeedbackModalOpen, isWelcomeModalOpen, isFeedFableModalOpen, isSupporterThankYouOpen]);
 
   // Auto-focus on mount and testKey change
   useEffect(() => {
-    if (magicBookState !== "closed" || isWelcomeModalOpen) return;
+    if (magicBookState !== "closed" || isWelcomeModalOpen || isSupporterThankYouOpen) return;
     requestAnimationFrame(() => {
       document.getElementById("wordsInput")?.focus({ preventScroll: true });
     });
-  }, [testKey, magicBookState, isWelcomeModalOpen]);
+  }, [testKey, magicBookState, isWelcomeModalOpen, isSupporterThankYouOpen]);
 
   // Page click: auto-focus input when no modal is open and target is not an interactive button
   useEffect(() => {
@@ -267,6 +300,8 @@ export default function App() {
         isCustomTimeModalOpen ||
         isLangModalOpen ||
         isFeedbackModalOpen ||
+        isFeedFableModalOpen ||
+        isSupporterThankYouOpen ||
         isWelcomeModalOpen ||
         focusFailure ||
         magicBookState !== "closed"
@@ -280,7 +315,9 @@ export default function App() {
         target?.closest("textarea") ||
         target?.closest(".pure-black-modal") ||
         target?.closest("#feedbackModalCard") ||
-        target?.closest("#welcomeModalCard")
+        target?.closest("#welcomeModalCard") ||
+        target?.closest("#feedFableModalCard") ||
+        target?.closest("#supporterThankYouModalCard")
       ) {
         return;
       }
@@ -289,7 +326,7 @@ export default function App() {
 
     document.addEventListener("click", handlePageClick);
     return () => document.removeEventListener("click", handlePageClick);
-  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, isWelcomeModalOpen, focusFailure, magicBookState]);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, isFeedFableModalOpen, isSupporterThankYouOpen, isWelcomeModalOpen, focusFailure, magicBookState]);
 
   // Any printable keydown: auto-focus input when no modal is open
   useEffect(() => {
@@ -299,6 +336,8 @@ export default function App() {
         isCustomTimeModalOpen ||
         isLangModalOpen ||
         isFeedbackModalOpen ||
+        isFeedFableModalOpen ||
+        isSupporterThankYouOpen ||
         isWelcomeModalOpen ||
         focusFailure ||
         magicBookState !== "closed"
@@ -323,7 +362,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleGlobalPrintableKey);
     return () => window.removeEventListener("keydown", handleGlobalPrintableKey);
-  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, isWelcomeModalOpen, focusFailure, magicBookState]);
+  }, [isThemeModalOpen, isCustomTimeModalOpen, isLangModalOpen, isFeedbackModalOpen, isFeedFableModalOpen, isSupporterThankYouOpen, isWelcomeModalOpen, focusFailure, magicBookState]);
 
   // Mouse move reveals faded UI in place without disturbing test
   useEffect(() => {
@@ -534,6 +573,7 @@ export default function App() {
               onNextLesson={handleNextLesson}
               lessonTitle={activeLesson ? `lesson ${activeLesson.number}: ${activeLesson.title}` : undefined}
               courseTitle={activeCourse?.title}
+              onOpenFeedFable={() => setIsFeedFableModalOpen(true)}
             />
             {activeLesson && activeCourse && !isLastLessonInCourse(activeCourse, activeLesson.id) && (
               <div className="mt-4 flex items-center justify-center">
@@ -609,18 +649,40 @@ export default function App() {
         />
       )}
 
-      {/* Subtle Feedback Trigger (bottom-left, front typing page only) */}
+      {/* Subtle Bottom-Left Triggers (front typing page only) */}
       {!activeLesson && !finishedResult && (
-        <button
-          type="button"
-          onClick={() => setIsFeedbackModalOpen(true)}
-          className="fixed bottom-3 left-3 sm:bottom-5 sm:left-6 z-30 fade-on-typing flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-[var(--bg-surface,#0e0a1c)]/80 hover:bg-[var(--bg-surface,#0e0a1c)] border border-[var(--sub)]/30 hover:border-[var(--accent)] hover:shadow-[0_0_12px_var(--accent-glow)] backdrop-blur-md transition-all cursor-pointer select-none"
-          title="Send feedback"
-          aria-label="Send feedback"
-        >
-          <span aria-hidden="true">💬</span>
-          <span>feedback</span>
-        </button>
+        <div className="fixed bottom-3 left-3 sm:bottom-5 sm:left-6 z-30 fade-on-typing flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setIsFeedbackModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-['JetBrains_Mono',monospace] font-medium text-[var(--sub)] hover:text-white bg-[var(--bg-surface,#0e0a1c)]/80 hover:bg-[var(--bg-surface,#0e0a1c)] border border-[var(--sub)]/30 hover:border-[var(--accent)] hover:shadow-[0_0_12px_var(--accent-glow)] backdrop-blur-md transition-all cursor-pointer select-none"
+            title="Send feedback"
+            aria-label="Send feedback"
+          >
+            <span aria-hidden="true">💬</span>
+            <span>feedback</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setIsFeedFableModalOpen(true);
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-['JetBrains_Mono',monospace] font-medium ${
+              isSupporter
+                ? "text-amber-200 border-[#f2b84b]/60 shadow-[0_0_12px_rgba(245,184,75,0.22)] hover:text-amber-100 hover:border-amber-400"
+                : "text-[var(--sub)] hover:text-amber-200 border-[var(--sub)]/30 hover:border-amber-400/40 hover:shadow-[0_0_12px_rgba(217,149,67,0.2)]"
+            } bg-[var(--bg-surface,#0e0a1c)]/80 hover:bg-[var(--bg-surface,#0e0a1c)] border backdrop-blur-md transition-all cursor-pointer select-none`}
+            title={isSupporter ? "Thank you for feeding Fable!" : "Support fabletype.studio"}
+            aria-label={isSupporter ? "Supporter status" : "Support fabletype.studio"}
+          >
+            <span aria-hidden="true">{isSupporter ? "✨" : "🪶"}</span>
+            <span>{isSupporter ? "supporter" : "support"}</span>
+          </button>
+        </div>
       )}
 
       {/* Subtle Guide Trigger (bottom-right, front typing page only) */}
@@ -641,6 +703,23 @@ export default function App() {
       <FeedbackModal
         isOpen={isFeedbackModalOpen}
         onClose={() => setIsFeedbackModalOpen(false)}
+      />
+
+      {/* Feed Fable Support Modal */}
+      <FeedFableModal
+        isOpen={isFeedFableModalOpen}
+        onClose={() => setIsFeedFableModalOpen(false)}
+      />
+
+      {/* Supporter Thank You Celebration Modal */}
+      <SupporterThankYouModal
+        isOpen={isSupporterThankYouOpen}
+        onClose={() => {
+          setIsSupporterThankYouOpen(false);
+          requestAnimationFrame(() => {
+            document.getElementById("wordsInput")?.focus({ preventScroll: true });
+          });
+        }}
       />
 
       {/* Welcome Modal */}
