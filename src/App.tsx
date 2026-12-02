@@ -46,17 +46,18 @@ export default function App() {
       : "dark-husqy-purple";
   });
 
-  // Focus Mode state (defaults to ON; sticky toggle persisted in localStorage)
+  // Focus Mode state (defaults to OFF; sticky toggle persisted in localStorage)
   const [focusMode, setFocusMode] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem("ft_focus_mode_v2");
+      const saved =
+        localStorage.getItem("ft_focus_mode_v2") ?? localStorage.getItem("ft_focus_mode");
       if (saved !== null) {
         return saved === "true";
       }
     } catch {
-      // fallback to default ON
+      // fallback to default OFF
     }
-    return true;
+    return false;
   });
 
   // Test configuration: initial defaults english and 30s

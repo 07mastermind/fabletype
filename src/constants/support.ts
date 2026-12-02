@@ -5,7 +5,7 @@
  */
 export const SUPPORT_CONFIG = {
   /** Razorpay Payment Page URL (India — UPI / Card / Netbanking) */
-  razorpayPageUrl: 'https://razorpay.me/@fabletypestudio',
+  razorpayPageUrl: 'https://rzp.io/rzp/gBaUiL7',
 
   /** Global support link (Buy Me a Coffee / Ko-fi) */
   globalSupportUrl: 'https://buymeacoffee.com/fabletype.studio',

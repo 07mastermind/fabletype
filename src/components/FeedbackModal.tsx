@@ -187,7 +187,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           Accept: "application/json",
         },
         body: JSON.stringify({
-          access_key: "decc454e-5c14-4cbe-bf95-0e7e0034027a",
+          access_key: "7225cc0c-6c4a-4416-804c-1add7801ea8a",
           subject: `[fabletype.studio] New ${category} feedback`,
           category,
           name: trimmedName,
