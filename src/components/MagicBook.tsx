@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import wallpaper from "../assets/wallpaper.png";
 import magicBookLogo from "../assets/LogoMagicBook.png";
 import javascriptCover from "../assets/javascript.png";
 import systemdesignCover from "../assets/systemdesign.png";
 import dsaCover from "../assets/dsa.png";
-import genaiCover from "../assets/genai.png";
 import {
   COURSES,
   getCourseProgress,
@@ -14,6 +13,25 @@ import {
   type LessonIconType,
   type MagicBookStorageData,
 } from "../data/magicBookData.ts";
+import {
+  addEntry,
+  buildCustomCourse,
+  clearEntryProgress,
+  CUSTOM_COURSE_ID,
+  deleteEntry,
+  editResetsProgress,
+  loadCustomStore,
+  moveEntry,
+  saveCustomStore,
+  saveProgressStorage,
+  updateEntry,
+  type CustomCourseStore,
+  type CustomLessonEntry,
+  type CustomLessonMode,
+} from "../data/customCourse.ts";
+import { CustomCourseCover } from "./CustomCourseCover.tsx";
+import { CustomCoursePanel } from "./CustomCoursePanel.tsx";
+import { CustomLessonEditor } from "./CustomLessonEditor.tsx";
 
 export interface MagicBookProps {
   onClose: () => void;
@@ -30,11 +48,9 @@ const COURSE_COVERS: Record<string, string> = {
   "javascript-under-the-hood": javascriptCover,
   "system-design-software-that-lasts": systemdesignCover,
   "art-of-data-structures-and-algorithms": dsaCover,
-  "genai-neural-networks-artificial-brain": genaiCover,
   astrolabe: javascriptCover,
   blueprint: systemdesignCover,
   lattice: dsaCover,
-  synapse: genaiCover,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -259,7 +275,18 @@ export function MagicBook({
   initialCourse = null,
   isSuspended = false,
 }: MagicBookProps) {
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(initialCourse);
+  const [selectedCourseState, setSelectedCourse] = useState<Course | null>(initialCourse);
+  const [customStore, setCustomStore] = useState<CustomCourseStore>(() => loadCustomStore());
+  const [isManagingCustom, setIsManagingCustom] = useState(false);
+  const [editor, setEditor] = useState<{ entry?: CustomLessonEntry } | null>(null);
+  const [customNotice, setCustomNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  // The student's own course is rebuilt from storage, so edits show up at once.
+  const customCourse = useMemo(() => buildCustomCourse(customStore), [customStore]);
+  const libraryCourses = useMemo(() => [...COURSES, customCourse], [customCourse]);
+  const selectedCourse =
+    selectedCourseState?.id === CUSTOM_COURSE_ID ? customCourse : selectedCourseState;
+  const isCustomSelected = selectedCourse?.id === CUSTOM_COURSE_ID;
   const [storageData, setStorageData] = useState<MagicBookStorageData>(() =>
     loadMagicBookStorage(),
   );
@@ -284,14 +311,54 @@ export function MagicBook({
     };
   }, []);
 
+  const commitCustomStore = (next: CustomCourseStore, okText: string): boolean => {
+    const result = saveCustomStore(next);
+    if (!result.ok) {
+      setCustomNotice({ kind: "error", text: result.error });
+      return false;
+    }
+    setCustomStore(next);
+    if (next.entries.length === 0) setIsManagingCustom(false);
+    setCustomNotice({ kind: "ok", text: okText });
+    return true;
+  };
+
+  const clearProgressFor = (entryId: string) => {
+    const next = clearEntryProgress(loadMagicBookStorage(), entryId);
+    saveProgressStorage(next);
+    setStorageData(next);
+  };
+
+  const handleSaveLesson = (input: { title: string; text: string; mode: CustomLessonMode }) => {
+    const existing = editor?.entry;
+    if (existing) {
+      const resets = editResetsProgress(existing, input);
+      if (commitCustomStore(updateEntry(customStore, existing.id, input), `Saved "${input.title}".`) && resets) {
+        clearProgressFor(existing.id);
+      }
+    } else {
+      commitCustomStore(addEntry(customStore, input), `Added "${input.title}" to your course.`);
+    }
+    setEditor(null);
+  };
+
+  const handleDeleteLesson = (entryId: string) => {
+    const entry = customStore.entries.find((e) => e.id === entryId);
+    if (commitCustomStore(deleteEntry(customStore, entryId), `Deleted "${entry?.title ?? "lesson"}".`)) {
+      clearProgressFor(entryId);
+    }
+  };
+
   const handleSelectCourse = (course: Course) => {
     setStorageData(loadMagicBookStorage());
+    setIsManagingCustom(false);
     setSelectedCourse(course);
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
   const handleBackToCatalog = () => {
     setStorageData(loadMagicBookStorage());
+    setIsManagingCustom(false);
     setSelectedCourse(null);
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
@@ -299,7 +366,13 @@ export function MagicBook({
   // Global keydown: Escape returns to Screen 1 if in Screen 2, or closes MagicBook if in Screen 1.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isSuspended) return;
+      // The lesson editor owns its shortcuts while open.
+      if (isSuspended || editor) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -316,11 +389,16 @@ export function MagicBook({
 
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [selectedCourse, onClose, isSuspended]);
+  }, [selectedCourse, onClose, isSuspended, editor]);
 
   // Synchronize if storage changes in another window/tab
   useEffect(() => {
-    const handleStorage = () => setStorageData(loadMagicBookStorage());
+    const handleStorage = () => {
+      setStorageData(loadMagicBookStorage());
+      const next = loadCustomStore();
+      setCustomStore(next);
+      if (next.entries.length === 0) setIsManagingCustom(false);
+    };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
@@ -451,7 +529,7 @@ export function MagicBook({
           {/* Main Canvas: Centered Course Grid (Stacked grid-cols-1 on small screens, smooth vertical touch scroll) */}
           <main className="min-h-screen w-full overflow-y-auto flex flex-col items-center justify-start pt-20 sm:pt-28 pb-16 px-4 sm:px-6">
             <div className="grid grid-cols-1 md:grid-cols-2 max-w-[780px] w-full mx-auto gap-5 sm:gap-7 my-auto">
-              {COURSES.map((course) => {
+              {libraryCourses.map((course) => {
                 const progress = getCourseProgress(course, storageData);
                 return (
                   <div
@@ -469,6 +547,9 @@ export function MagicBook({
                   >
                     {/* Full-bleed course cover art filling 100% of card */}
                     <div className="w-full h-full overflow-hidden relative">
+                      {course.id === CUSTOM_COURSE_ID ? (
+                        <CustomCourseCover />
+                      ) : (
                       <img
                         src={COURSE_COVERS[course.id] ?? COURSE_COVERS[course.coverType]}
                         alt={`${course.title} course cover`}
@@ -477,6 +558,7 @@ export function MagicBook({
                         decoding="async"
                         className="w-full h-full object-cover [image-rendering:-webkit-optimize-contrast] select-none block"
                       />
+                      )}
                     </div>
 
                     {/* Top Slide Drawer: Course Title and Subtitle - visible on touch/mobile, slides on desktop hover */}
@@ -492,7 +574,9 @@ export function MagicBook({
                     {/* Bottom Slide Drawer: Progress and Explore Course Button - visible on touch/mobile, slides on desktop hover */}
                     <div className="absolute bottom-0 left-0 right-0 z-20 mb-glass-drawer mb-glass-text px-3 sm:px-3.5 py-2 sm:py-2.5 border-t border-white/60 flex items-center justify-between translate-y-0 opacity-100 pointer-events-auto md:translate-y-full md:opacity-0 md:pointer-events-none md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 md:group-focus-within:pointer-events-auto transition-all duration-300 ease-out shadow-sm">
                       <span className="text-[11px] sm:text-xs font-mono font-medium text-[#3B2A1E]">
-                        {progress.completedCount} of {course.lessons.length} completed
+                        {course.id === CUSTOM_COURSE_ID && course.lessons.length === 0
+                          ? "Your own lessons"
+                          : `${progress.completedCount} of ${course.lessons.length} completed`}
                       </span>
                       <button
                         type="button"
@@ -502,7 +586,9 @@ export function MagicBook({
                         }}
                         className="mb-glass-amber-btn px-3 sm:px-4 py-1 sm:py-1.5 rounded-full font-semibold text-[11px] sm:text-xs text-[#1A120B] hover:text-black hover:bg-white/40 transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/40"
                       >
-                        Explore course
+                        {course.id === CUSTOM_COURSE_ID && course.lessons.length === 0
+                          ? "Create course"
+                          : "Explore course"}
                       </button>
                     </div>
                   </div>
@@ -526,22 +612,42 @@ export function MagicBook({
             </p>
           </div>
 
+          {isCustomSelected && (
+            <CustomCoursePanel
+              store={customStore}
+              isManaging={isManagingCustom}
+              onToggleManage={() => setIsManagingCustom((isManaging) => !isManaging)}
+              notice={customNotice}
+              onAdd={() => {
+                setCustomNotice(null);
+                setEditor({});
+              }}
+              onEdit={(entry) => {
+                setCustomNotice(null);
+                setEditor({ entry });
+              }}
+              onDelete={handleDeleteLesson}
+              onMove={(id, delta) => commitCustomStore(moveEntry(customStore, id, delta), "Order updated.")}
+            />
+          )}
+
           {/* Sections Rendering */}
-          {(() => {
-            // Group lessons dynamically by sectionTitle
+          {!(isCustomSelected && isManagingCustom) && (() => {
             interface DynamicSection {
+              key: string;
               title: string;
               lessons: Lesson[];
             }
 
             const sections: DynamicSection[] = [];
             for (const lesson of selectedCourse.lessons) {
-              const sTitle = lesson.sectionTitle?.trim() || "Course Lessons";
+              const title = lesson.sectionTitle?.trim() || "Course Lessons";
+              const key = "sectionId" in lesson && typeof lesson.sectionId === "string" ? lesson.sectionId : title;
               const lastSection = sections[sections.length - 1];
-              if (lastSection && lastSection.title === sTitle) {
+              if (lastSection?.key === key) {
                 lastSection.lessons.push(lesson);
               } else {
-                sections.push({ title: sTitle, lessons: [lesson] });
+                sections.push({ key, title, lessons: [lesson] });
               }
             }
 
@@ -666,7 +772,7 @@ export function MagicBook({
             return (
               <div className="w-full flex flex-col gap-8">
                 {sections.map((section, sIndex) => (
-                  <div key={section.title + sIndex} className="w-full">
+                  <div key={section.key + sIndex} className="w-full">
                     <div className="inline-flex items-center gap-2 px-5 py-2.5 mb-glass mb-glass-text rounded-[24px] mb-4">
                       <span className="text-xs uppercase tracking-wider font-mono font-semibold text-[#3B2A1E]">
                         Section {sIndex + 1}:
@@ -682,6 +788,15 @@ export function MagicBook({
             );
           })()}
         </main>
+      )}
+
+      {editor && (
+        <CustomLessonEditor
+          key={editor.entry?.id ?? "new"}
+          entry={editor.entry}
+          onCancel={() => setEditor(null)}
+          onSave={handleSaveLesson}
+        />
       )}
     </div>
   );

@@ -24,6 +24,7 @@ import {
   getNextLesson,
   isLastLessonInCourse,
 } from "./data/magicBookData.ts";
+import { builtInBestWpm, isCustomLessonId } from "./data/customCourse.ts";
 import magicWallpaper from "./assets/magicwallpaper.jpg";
 import { MagicBook } from "./components/MagicBook.tsx";
 
@@ -144,6 +145,11 @@ export default function App() {
 
   const currentPb = useMemo(() => {
     void pbVersion;
+    if (activeLesson && isCustomLessonId(activeLesson.id)) {
+      // Custom lessons compare against their own best, never the global PB.
+      const record = loadMagicBookStorage().completedLessonIds[activeLesson.id];
+      return record && record.wpm >= 1 ? record.wpm : null;
+    }
     if (activeLesson) {
       const val = localStorage.getItem(MAGIC_BOOK_GLOBAL_PB_KEY);
       if (val) {
@@ -151,14 +157,10 @@ export default function App() {
         if (num >= 1) return num;
       }
       // Fallback/seed from completed lessons in storage if present
-      const storage = loadMagicBookStorage();
-      const wpms = Object.values(storage.completedLessonIds).map((r) => r.wpm);
-      if (wpms.length > 0) {
-        const maxWpm = Math.max(...wpms);
-        if (maxWpm >= 1) {
-          localStorage.setItem(MAGIC_BOOK_GLOBAL_PB_KEY, String(maxWpm));
-          return maxWpm;
-        }
+      const maxWpm = builtInBestWpm(loadMagicBookStorage());
+      if (maxWpm >= 1) {
+        localStorage.setItem(MAGIC_BOOK_GLOBAL_PB_KEY, String(maxWpm));
+        return maxWpm;
       }
       return null;
     }
@@ -379,16 +381,19 @@ export default function App() {
     (result: TestResult) => {
       document.getElementById("appRoot")?.classList.remove("typing-active");
       let prevNum = 0;
-      if (activeLesson) {
+      if (activeLesson && isCustomLessonId(activeLesson.id)) {
+        // Per-lesson best only; custom lessons never touch the global PB.
+        const prevRecord = loadMagicBookStorage().completedLessonIds[activeLesson.id];
+        prevNum = prevRecord ? prevRecord.wpm : 0;
+        setResultPreviousPb(prevNum);
+        saveMagicBookLesson(activeLesson.id, result.wpm, result.accuracy);
+        setPbVersion((v) => v + 1);
+      } else if (activeLesson) {
         const lessonId = (activeLesson as { id?: string; lesson?: { id: string } }).lesson?.id ?? activeLesson.id;
         const prev = localStorage.getItem(MAGIC_BOOK_GLOBAL_PB_KEY);
         prevNum = prev ? Number(prev) : 0;
         if (!prev) {
-          const storage = loadMagicBookStorage();
-          const wpms = Object.values(storage.completedLessonIds).map((r) => r.wpm);
-          if (wpms.length > 0) {
-            prevNum = Math.max(0, ...wpms);
-          }
+          prevNum = builtInBestWpm(loadMagicBookStorage());
         }
         setResultPreviousPb(prevNum);
         saveMagicBookLesson(lessonId, result.wpm, result.accuracy);

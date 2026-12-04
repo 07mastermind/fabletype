@@ -37,13 +37,12 @@ Object.defineProperty(globalThis, "window", {
 });
 
 describe("magicBookData curriculum registry", () => {
-  it("contains exactly 4 courses", () => {
-    expect(COURSES).toHaveLength(4);
+  it("contains exactly 3 built-in courses (the 4th card is the student's own course)", () => {
+    expect(COURSES).toHaveLength(3);
     expect(COURSES.map((c) => c.id)).toEqual([
       "javascript-under-the-hood",
       "system-design-software-that-lasts",
       "art-of-data-structures-and-algorithms",
-      "genai-neural-networks-artificial-brain",
     ]);
   });
 
@@ -65,7 +64,7 @@ describe("magicBookData curriculum registry", () => {
       });
     }
 
-    expect(totalLessons).toBeGreaterThanOrEqual(48);
+    expect(totalLessons).toBeGreaterThanOrEqual(36);
     expect(allLessonIds.size).toBe(totalLessons);
   });
 

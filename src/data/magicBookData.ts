@@ -19,7 +19,7 @@ export type CourseCoverType =
   | "astrolabe"
   | "blueprint"
   | "lattice"
-  | "synapse";
+  | "folio";
 
 export interface Course {
   id: string;
@@ -1698,126 +1698,6 @@ export const COURSES: Course[] = [
         iconType: "concept",
         passage:
           "Dynamic programming breaks complex recursive problems down into overlapping subproblems with optimal substructure. By memoizing intermediate solutions inside lookup tables, algorithms prevent redundant computation trees, transforming exponential recursive complexity into efficient polynomial or linear time algorithms.",
-      },
-    ],
-  },
-  {
-    id: "genai-neural-networks-artificial-brain",
-    title:
-      "GenAI: Introduction to Neural Networks and the Birth of an Artificial Brain",
-    subtitle:
-      "Perceptrons, backpropagation, transformers, attention mechanisms, and modern LLMs",
-    coverType: "synapse",
-    lessons: [
-      // Section 1: The Artificial Neuron (1–6)
-      {
-        id: "genai-1",
-        number: 1,
-        title: "Biological to Silicon",
-        sectionTitle: "The Artificial Neuron",
-        iconType: "cpu",
-        passage:
-          "Artificial neural networks draw mathematical inspiration from biological brain neurons transmitting electrical impulses across synapsing dendrites. Silicon networks simulate these connections as scalar numerical inputs multiplied by directional synaptic weights and summed through non-linear threshold activation functions.",
-      },
-      {
-        id: "genai-2",
-        number: 2,
-        title: "Weights & Biases",
-        sectionTitle: "The Artificial Neuron",
-        iconType: "concept",
-        passage:
-          "Synaptic weights determine the relative importance of respective input features, while learnable bias parameters shift activation thresholds horizontally. Tuning weights and biases throughout training enables neurons to fit complex decision boundaries that separate distinct classes across multidimensional feature space.",
-      },
-      {
-        id: "genai-3",
-        number: 3,
-        title: "Activation Functions",
-        sectionTitle: "The Artificial Neuron",
-        iconType: "code",
-        passage:
-          "Non-linear activation functions like ReLU, GELU, and sigmoid introduce non-linearity into otherwise purely linear matrix multiplications. Without non-linear activations, deep multilayer networks would mathematically collapse into simple single-layer transformations incapable of learning intricate hierarchical representations.",
-      },
-      {
-        id: "genai-4",
-        number: 4,
-        title: "Loss Landscapes",
-        sectionTitle: "The Artificial Neuron",
-        iconType: "concept",
-        passage:
-          "A loss function evaluates the discrepancy between model predictions and ground-truth training labels as a scalar error score. Visualizing error values across millions of parameters reveals an undulating high-dimensional landscape composed of ravines, plateaus, saddle points, and local minima.",
-      },
-      {
-        id: "genai-5",
-        number: 5,
-        title: "Gradient Descent",
-        sectionTitle: "The Artificial Neuron",
-        iconType: "terminal",
-        passage:
-          "Gradient descent navigates loss landscapes by calculating the vector derivative of the objective function with respect to every weight parameter. Multiplying negative gradients by a learning rate step size guides parameters iteratively downhill toward lower error states and global convergence.",
-      },
-      {
-        id: "genai-6",
-        number: 6,
-        title: "Backpropagation",
-        sectionTitle: "The Artificial Neuron",
-        iconType: "network",
-        passage:
-          "Backpropagation calculates partial derivatives throughout deep network layers using the calculus chain rule. Transmitting error signals backward from the final loss output to early input neurons provides exact gradients, allowing optimizers like Adam to update billions of parameters systematically.",
-      },
-      // Section 2: Transformers & Generative AI (7–12)
-      {
-        id: "genai-7",
-        number: 7,
-        title: "Word Embeddings",
-        sectionTitle: "Transformers & Generative AI",
-        iconType: "concept",
-        passage:
-          "Word embeddings map discrete symbolic vocabulary tokens into continuous dense vector spaces where geometric distance reflects semantic meaning. Vectors for king and queen align along gender dimensions, allowing deep networks to perform meaningful algebraic reasoning across natural language representations.",
-      },
-      {
-        id: "genai-8",
-        number: 8,
-        title: "Tokenization",
-        sectionTitle: "Transformers & Generative AI",
-        iconType: "code",
-        passage:
-          "Tokenization breaks raw text strings into discrete numeric subword tokens using algorithms like Byte-Pair Encoding or WordPiece. Subword decomposition handles arbitrary out-of-vocabulary terms gracefully while maintaining compact, manageable vocabulary tables across diverse multi-lingual training corpora.",
-      },
-      {
-        id: "genai-9",
-        number: 9,
-        title: "Self-Attention",
-        sectionTitle: "Transformers & Generative AI",
-        iconType: "network",
-        passage:
-          "Self-attention allows tokens within a sequence to dynamically weigh and attend to every other token concurrently. By computing query, key, and value matrix projections, attention mechanisms capture nuanced syntactic dependencies across long distances without the sequential bottlenecks of recurrent networks.",
-      },
-      {
-        id: "genai-10",
-        number: 10,
-        title: "Transformer Blocks",
-        sectionTitle: "Transformers & Generative AI",
-        iconType: "cpu",
-        passage:
-          "Modern transformer blocks stack multi-head self-attention mechanisms with position-wise feed-forward neural layers linked by residual skip connections and layer normalization. This symmetrical architecture preserves gradient stability during backpropagation, enabling deep models to train effectively across hundreds of stacked layers.",
-      },
-      {
-        id: "genai-11",
-        number: 11,
-        title: "Pre-training at Scale",
-        sectionTitle: "Transformers & Generative AI",
-        iconType: "network",
-        passage:
-          "Pre-training exposes massive transformer models to trillions of diverse tokens across web pages, books, and codebases using self-supervised objectives. Models absorb rich world knowledge, linguistic reasoning, and algorithmic logic without requiring expensive manual human labeling for every task.",
-      },
-      {
-        id: "genai-12",
-        number: 12,
-        title: "Next-Token Prediction",
-        sectionTitle: "Transformers & Generative AI",
-        iconType: "terminal",
-        passage:
-          "Autoregressive language models generate continuous responses by iteratively predicting probability distributions over the next token given preceding context. Sampling from conditioned distributions and appending selected tokens step by step produces fluid, creative, and remarkably coherent human prose.",
       },
     ],
   },

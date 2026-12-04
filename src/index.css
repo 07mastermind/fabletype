@@ -1297,11 +1297,57 @@ body::-webkit-scrollbar {
   color: #1A120B;
 }
 
-.mb-glass-btn:hover,
-.mb-glass-amber-btn:hover {
+.mb-glass-btn:hover:where(:not(.custom-course-button:disabled, .custom-course-button-compact)),
+.mb-glass-amber-btn:hover:where(:not(.custom-course-button:disabled, .custom-course-button-compact)) {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.28) 100%);
   border-color: rgba(255, 255, 255, 0.92);
   box-shadow: 0 10px 24px rgba(28, 18, 10, 0.14), inset 0 2px 3px rgba(255, 255, 255, 0.98);
+}
+
+@layer components {
+  .custom-course-button {
+    @apply cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/40 disabled:cursor-not-allowed;
+  }
+
+  .custom-course-button:not(:where(.custom-course-button-compact)) {
+    @apply transition-all duration-200 enabled:hover:-translate-x-1 enabled:hover:scale-[1.03] enabled:hover:shadow-lg enabled:hover:text-black;
+  }
+
+  .custom-course-button-compact {
+    @apply transition-[background-color,border-color,color,box-shadow] duration-200 ease-out;
+  }
+}
+
+.custom-course-button.mb-glass-amber-btn {
+  background-color: #9A6324;
+}
+
+.custom-course-button.custom-course-delete {
+  background-color: #B94B32;
+}
+
+.custom-course-button[aria-checked="true"] {
+  background-color: #F5E3C8;
+}
+
+.custom-course-button-compact {
+  box-shadow: 0 2px 6px rgba(28, 18, 10, 0.10), inset 0 1.5px 2px rgba(255, 255, 255, 0.92);
+}
+
+@media (hover: hover) {
+  .custom-course-button-compact:enabled:hover {
+    background-color: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 8px rgba(28, 18, 10, 0.14), inset 0 2px 3px rgba(255, 255, 255, 0.98);
+  }
+
+  .custom-course-button-compact.custom-course-delete:enabled:hover {
+    background-color: #CB624A;
+  }
+}
+
+.custom-course-button:disabled {
+  box-shadow: none;
 }
 
 .magic-book-card {

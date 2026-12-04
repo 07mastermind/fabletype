@@ -23,11 +23,11 @@ As a Computer Science student, I used to spend hours on typing websites chasing 
 
 The application pairs a sub-frame typing engine—running with zero React re-renders on keystrokes—with two signature experiences:
 1. **🎯 Focus Mode ("Accuracy Will Dominate"):** Most typing tests reward fast, sloppy typing. In Focus Mode, a single typo halts the run immediately, training pure 100% muscle-memory precision.
-2. **📖 The Magic Book:** A rich, interactive Computer Science curriculum rendered inside a custom 3D WebGL tome. Typists can practice standard competitive speed drills across curated corpora or master complex engineering topics across four untimed, in-depth tracks:
+2. **📖 The Magic Book:** A rich, interactive Computer Science curriculum rendered inside a custom 3D WebGL tome. Typists can practice standard competitive speed drills across curated corpora or master complex engineering topics across three untimed, in-depth tracks, plus a course of their own:
    - 📜 **JavaScript Under the Hood**: Engine architecture, event loops, V8 hidden classes, and closures.
    - 📐 **System Design**: Distributed consensus, caching topologies, message queues, and horizontal partitioning.
    - 🌳 **Data Structures & Algorithms**: Algorithmic complexity, tree balancing, dynamic programming, and graphs.
-   - 🧠 **GenAI**: Attention mechanisms, transformer layers, embeddings, and KV-cache optimizations.
+   - ✍️ In **My Course**, select **+ New lesson** to paste notes or load a `.txt` or `.md` file. Preview the note as one lesson or as shorter passages before saving. Select **Manage lessons** to edit, reorder, or delete lessons stored in your browser.
 
 ---
 
@@ -129,17 +129,20 @@ fabletype/
 │   ├── arena/                # Imperative typing arena DOM controllers
 │   │   ├── caret.ts          # Smooth caret physics, translate3d transforms, blink timers
 │   │   └── controller.ts     # Event listeners, layout cache, line scrolling, PB pace
-│   ├── assets/               # Curated production assets (strictly 7 files)
+│   ├── assets/               # Selected production assets
 │   │   ├── LogoMagicBook.png # Official fabletype brand logo
 │   │   ├── wallpaper.png     # Magic Book library & 3D spread background
 │   │   ├── magicwallpaper.jpg# Active lesson typing background
 │   │   ├── javascript.png    # JavaScript course card illustration
 │   │   ├── systemdesign.png  # System Design course card illustration
 │   │   ├── dsa.png           # DSA course card illustration
-│   │   └── genai.png         # GenAI course card illustration
+│   │   └── my-course-cover.webp # Candlelit My Course card illustration
 │   ├── components/           # React UI components
 │   │   ├── BrandLogo.tsx     # Animated top-bar logo
 │   │   ├── ControlPill.tsx   # Time mode, punctuation, number, and language pills
+│   │   ├── CustomCourseCover.tsx # Displays the My Course cover image
+│   │   ├── CustomCoursePanel.tsx # + New lesson and Manage lessons for adding, editing, reordering, and deleting local lessons
+│   │   ├── CustomLessonEditor.tsx # Two-step lesson editor with split vs one-lesson preview
 │   │   ├── CustomTimeModal.tsx # Custom duration test configuration modal
 │   │   ├── FeedbackModal.tsx # Interactive SVG Desk Lamp & Fireflies Web3Forms room
 │   │   ├── FocusFailOverlay.tsx# Focus mode fracture transition overlay
@@ -154,7 +157,8 @@ fabletype/
 │   │   ├── modes.ts          # Time mode definitions & defaults
 │   │   └── theme.ts          # Color theme tokens & metadata
 │   ├── data/                 # Course curricula & lesson definitions
-│   │   └── magicBookData.ts  # Full JavaScript, System Design, DSA, and GenAI lessons
+│   │   ├── magicBookData.ts  # Full JavaScript, System Design, and DSA lessons
+│   │   └── customCourse.ts   # My Course text cleaning, chunking, and browser storage
 │   ├── engine/               # Pure TypeScript typing engine (zero React dependencies)
 │   │   ├── engine.ts         # State transitions, feedKey, feedSpace, backspace
 │   │   ├── focusMode.ts      # Instant-failure logic for Focus Mode
