@@ -531,6 +531,8 @@ export function MagicBook({
             <div className="grid grid-cols-1 md:grid-cols-2 max-w-[780px] w-full mx-auto gap-5 sm:gap-7 my-auto">
               {libraryCourses.map((course) => {
                 const progress = getCourseProgress(course, storageData);
+                const isCustomCourse = course.id === CUSTOM_COURSE_ID;
+                const drawerClass = isCustomCourse ? "mb-glass-drawer mb-glass-drawer-dark-art" : "mb-glass-drawer";
                 return (
                   <div
                     key={course.id}
@@ -543,12 +545,26 @@ export function MagicBook({
                         handleSelectCourse(course);
                       }
                     }}
-                    className="group w-full aspect-[16/9] rounded-[22px] overflow-hidden relative cursor-pointer border border-white/75 shadow-[0_12px_32px_rgba(28,18,10,0.16)] bg-transparent hover:-translate-y-1 hover:border-white/92 hover:shadow-[0_16px_38px_rgba(28,18,10,0.22)] active:scale-[0.99] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/40 transition-all duration-300 select-none"
+                    className={`group w-full aspect-[16/9] rounded-[22px] overflow-hidden relative cursor-pointer border border-white/75 shadow-[0_12px_32px_rgba(28,18,10,0.16)] bg-transparent hover:-translate-y-1 hover:border-white/92 hover:shadow-[0_16px_38px_rgba(28,18,10,0.22)] active:scale-[0.99] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/40 transition-all duration-300 select-none${isCustomCourse ? " mb-heirloom-card" : ""}`}
                   >
                     {/* Full-bleed course cover art filling 100% of card */}
                     <div className="w-full h-full overflow-hidden relative">
-                      {course.id === CUSTOM_COURSE_ID ? (
-                        <CustomCourseCover />
+                      {isCustomCourse ? (
+                        <>
+                          <CustomCourseCover />
+                          <div aria-hidden="true" className="absolute inset-0 z-10 pointer-events-none">
+                            <div className="mb-heirloom-sheen absolute inset-0" />
+                            <div className="absolute inset-2.5 rounded-[14px] border border-[#F5D68E]/35 transition-opacity duration-200 group-hover:opacity-30 group-focus-within:opacity-30">
+                              <span className="absolute -top-px -left-px size-3 rounded-tl-md border-t border-l border-[#F7DC98]/70" />
+                              <span className="absolute -top-px -right-px size-3 rounded-tr-md border-t border-r border-[#F7DC98]/70" />
+                              <span className="absolute -bottom-px -left-px size-3 rounded-bl-md border-b border-l border-[#F7DC98]/70" />
+                              <span className="absolute -bottom-px -right-px size-3 rounded-br-md border-b border-r border-[#F7DC98]/70" />
+                            </div>
+                            <span className="absolute top-3.5 right-3.5 z-10 hidden md:inline-flex items-center rounded-full border border-[#E6BA63]/55 bg-[#1A0F07]/[0.72] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#FCE6B0] backdrop-blur-md shadow-[inset_0_1px_5px_rgba(255,220,139,0.24)] opacity-100 md:group-hover:opacity-0 md:group-focus-within:opacity-0 transition-opacity duration-200">
+                              ✦ STUDIO PRO
+                            </span>
+                          </div>
+                        </>
                       ) : (
                       <img
                         src={COURSE_COVERS[course.id] ?? COURSE_COVERS[course.coverType]}
@@ -562,7 +578,7 @@ export function MagicBook({
                     </div>
 
                     {/* Top Slide Drawer: Course Title and Subtitle - visible on touch/mobile, slides on desktop hover */}
-                    <div className="absolute top-0 left-0 right-0 z-20 mb-glass-drawer mb-glass-text p-3 sm:p-3.5 border-b border-white/60 translate-y-0 opacity-100 pointer-events-none md:-translate-y-full md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 transition-all duration-300 ease-out shadow-sm">
+                    <div className={`absolute top-0 left-0 right-0 z-20 ${drawerClass} mb-glass-text p-3 sm:p-3.5 border-b border-white/60 translate-y-0 opacity-100 pointer-events-none md:-translate-y-full md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 transition-all duration-300 ease-out shadow-sm`}>
                       <h2 className="font-editorial text-sm sm:text-base md:text-lg font-bold text-[#1A120B] leading-tight">
                         {course.title}
                       </h2>
@@ -572,9 +588,9 @@ export function MagicBook({
                     </div>
 
                     {/* Bottom Slide Drawer: Progress and Explore Course Button - visible on touch/mobile, slides on desktop hover */}
-                    <div className="absolute bottom-0 left-0 right-0 z-20 mb-glass-drawer mb-glass-text px-3 sm:px-3.5 py-2 sm:py-2.5 border-t border-white/60 flex items-center justify-between translate-y-0 opacity-100 pointer-events-auto md:translate-y-full md:opacity-0 md:pointer-events-none md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 md:group-focus-within:pointer-events-auto transition-all duration-300 ease-out shadow-sm">
+                    <div className={`absolute bottom-0 left-0 right-0 z-20 ${drawerClass} mb-glass-text px-3 sm:px-3.5 py-2 sm:py-2.5 border-t border-white/60 flex items-center justify-between translate-y-0 opacity-100 pointer-events-auto md:translate-y-full md:opacity-0 md:pointer-events-none md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 md:group-focus-within:pointer-events-auto transition-all duration-300 ease-out shadow-sm`}>
                       <span className="text-[11px] sm:text-xs font-mono font-medium text-[#3B2A1E]">
-                        {course.id === CUSTOM_COURSE_ID && course.lessons.length === 0
+                        {isCustomCourse && course.lessons.length === 0
                           ? "Your own lessons"
                           : `${progress.completedCount} of ${course.lessons.length} completed`}
                       </span>
@@ -586,7 +602,7 @@ export function MagicBook({
                         }}
                         className="mb-glass-amber-btn px-3 sm:px-4 py-1 sm:py-1.5 rounded-full font-semibold text-[11px] sm:text-xs text-[#1A120B] hover:text-black hover:bg-white/40 transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/40"
                       >
-                        {course.id === CUSTOM_COURSE_ID && course.lessons.length === 0
+                        {isCustomCourse && course.lessons.length === 0
                           ? "Create course"
                           : "Explore course"}
                       </button>
@@ -603,7 +619,12 @@ export function MagicBook({
            ═════════════════════════════════════════════════════════════════ */
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-20 sm:pt-24 pb-12 flex flex-col overflow-y-auto">
           {/* Course Title & Subtitle Header Block: Warm Frosted Glass Container */}
-          <div className="w-full mb-glass mb-glass-text rounded-[24px] px-6 py-5 mb-8">
+          <div className={`w-full mb-glass mb-glass-text rounded-[24px] px-6 py-5 mb-8${isCustomSelected ? " mb-heirloom-banner" : ""}`}>
+            {isCustomSelected && (
+              <p className="mb-1 text-[10px] font-mono font-semibold uppercase tracking-[0.22em] text-[#8C4D10]">
+                ✦ STUDIO PRO
+              </p>
+            )}
             <h1 className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-bold text-[#1A120B]">
               {selectedCourse.title}
             </h1>

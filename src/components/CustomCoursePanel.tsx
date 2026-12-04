@@ -18,7 +18,7 @@ export interface CustomCoursePanelProps {
   notice: { kind: "ok" | "error"; text: string } | null;
 }
 
-const primaryButton = "custom-course-button mb-glass-amber-btn rounded-full font-semibold text-sm disabled:opacity-40";
+const primaryButton = "custom-course-button mb-primary-amber-btn rounded-full font-semibold text-sm";
 const glassButton = "custom-course-button mb-glass-btn mb-glass-text rounded-full font-mono";
 const compactButton = "custom-course-button custom-course-button-compact h-8 shrink-0 rounded-full inline-flex items-center justify-center leading-none";
 const compactGlassButton = `${compactButton} mb-glass-btn mb-glass-text font-mono`;

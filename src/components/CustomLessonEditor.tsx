@@ -20,7 +20,7 @@ export interface CustomLessonEditorProps {
 }
 
 const MAX_FILE_BYTES = 512 * 1024;
-const primaryButton = "custom-course-button mb-glass-amber-btn rounded-full font-semibold text-sm disabled:opacity-40";
+const primaryButton = "custom-course-button mb-primary-amber-btn rounded-full font-semibold text-sm";
 const glassButton = "custom-course-button mb-glass-btn mb-glass-text rounded-full";
 
 /**
